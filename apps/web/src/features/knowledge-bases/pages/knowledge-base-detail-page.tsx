@@ -1,6 +1,14 @@
-import { useState, type FormEvent } from "react";
+import {
+  useMemo,
+  useState,
+  type DragEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, Sparkles, Upload } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
-import { useKnowledgeBase } from "../hooks/use-knowledge-bases";
+import { Logo } from "../../../components/ui/logo";
 import {
   useDeleteDocument,
   useDocuments,
@@ -11,32 +19,67 @@ import type {
   DocumentStatus,
   KnowledgeDocument,
 } from "../../../features/documents/api/documents.api";
-import { createPortal } from "react-dom";
-import { AskPanel } from "../components/ask-panel";
+import {
+  useConversationMessages,
+  useConversations,
+  useAskKnowledgeBase,
+} from "../hooks/use-ask-knowledge-base";
+import type {
+  AskSource,
+  ConversationMessage,
+} from "../api/answers.api";
+import { useKnowledgeBase } from "../hooks/use-knowledge-bases";
+import { RetrievalLoader } from "../../../components/ui/retrieval-loader";
+
+const sectionLabel =
+  "font-mono text-[11px] font-medium tracking-[0.14em] text-dim";
 
 function formatFileSize(sizeBytes: number) {
-  if (sizeBytes < 1024) {
-    return `${sizeBytes} B`;
-  }
-
-  if (sizeBytes < 1024 * 1024) {
-    return `${(sizeBytes / 1024).toFixed(1)} KB`;
-  }
-
+  if (sizeBytes < 1024) return `${sizeBytes} B`;
+  if (sizeBytes < 1024 * 1024) return `${(sizeBytes / 1024).toFixed(1)} KB`;
   return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function AnswerWithCitations({
+  text,
+  onCitationClick,
+}: {
+  text: string;
+  onCitationClick: (sourceId: string) => void;
+}) {
+  const parts = text.split(/(\[S\d+(?:,\s*S\d+)*\])/g);
+
+  return parts.map((part, index) => {
+    if (!/^\[S\d/.test(part)) {
+      return <span key={index}>{part}</span>;
+    }
+
+    const sourceIds = part.slice(1, -1).split(/,\s*/);
+
+    return sourceIds.map((sourceId) => (
+      <button
+        key={`${index}-${sourceId}`}
+        type="button"
+        onClick={() => onCitationClick(sourceId)}
+        className="mx-0.5 rounded-md bg-mint/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-mint transition hover:bg-mint/20"
+        aria-label={`Show source ${sourceId}`}
+      >
+        {sourceId}
+      </button>
+    ));
+  });
+}
+
 function statusClassName(status: DocumentStatus) {
-  switch (status) {
-    case "READY":
-      return "border-emerald-400/20 bg-emerald-400/10 text-emerald-300";
-    case "FAILED":
-      return "border-red-400/20 bg-red-400/10 text-red-300";
-    case "PROCESSING":
-      return "border-amber-400/20 bg-amber-400/10 text-amber-300";
-    default:
-      return "border-indigo-400/20 bg-indigo-400/10 text-indigo-300";
+  if (status === "READY") {
+    return "border-mint/25 bg-mint/10 text-mint";
   }
+
+  if (status === "FAILED") {
+    return "border-amber/25 bg-amber/10 text-amber";
+  }
+
+  return "border-brand/25 bg-brand/10 text-brand-soft";
 }
 
 export function KnowledgeBaseDetailPage() {
@@ -44,64 +87,117 @@ export function KnowledgeBaseDetailPage() {
 
   const knowledgeBase = useKnowledgeBase(knowledgeBaseId);
   const documents = useDocuments(knowledgeBaseId);
+  const conversations = useConversations(knowledgeBaseId);
   const upload = useUploadDocument(knowledgeBaseId);
-  const hasReadyDocuments =
-    documents.data?.some((document) => document.status === "READY") ?? false;
   const processDocument = useProcessDocument(knowledgeBaseId);
-
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [fileError, setFileError] = useState("");
-
   const deleteDocument = useDeleteDocument(knowledgeBaseId);
+  const ask = useAskKnowledgeBase(knowledgeBaseId);
 
+  const [activeConversationId, setActiveConversationId] = useState<
+    string | null
+  >(null);
+  const [isNewChat, setIsNewChat] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [questionError, setQuestionError] = useState("");
+  const [fileError, setFileError] = useState("");
+  const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
   const [documentToDelete, setDocumentToDelete] =
     useState<KnowledgeDocument | null>(null);
 
-  function handleFileChange(file: File | undefined) {
-    setFileError("");
+  const conversationId = isNewChat
+    ? null
+    : activeConversationId ??
+      conversations.data?.[0]?.id ??
+      null;
 
-    if (!file) {
-      setSelectedFile(null);
-      return;
+  const messages = useConversationMessages(knowledgeBaseId, conversationId);
+
+  const hasReadyDocuments =
+    documents.data?.some((document) => document.status === "READY") ?? false;
+
+  const latestAssistantMessage = useMemo(
+    () =>
+      [...(messages.data ?? [])]
+        .reverse()
+        .find((message) => message.role === "ASSISTANT"),
+    [messages.data],
+  );
+
+  const sources = latestAssistantMessage?.sources ?? [];
+
+  function openConversation(id: string) {
+    setActiveConversationId(id);
+    setIsNewChat(false);
+    setActiveSourceId(null);
+  }
+
+  function startNewChat() {
+    setActiveConversationId(null);
+    setIsNewChat(true);
+    setActiveSourceId(null);
+    setQuestion("");
+    setQuestionError("");
+  }
+
+  async function handleAsk(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const trimmedQuestion = question.trim();
+    if (trimmedQuestion.length < 3 || ask.isPending) return;
+
+    setQuestionError("");
+
+    try {
+      const result = await ask.mutateAsync({
+        query: trimmedQuestion,
+        ...(conversationId ? { conversationId } : {}),
+      });
+
+      setActiveConversationId(result.conversationId);
+      setIsNewChat(false);
+      setQuestion("");
+      setActiveSourceId(null);
+    } catch {
+      setQuestionError("Could not get an answer. Your question is still here.");
     }
+  }
 
-    const isSupported =
+  function handleQuestionKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
+
+  function handleUploadFile(file: File | undefined) {
+    setFileError("");
+    if (!file) return;
+
+    const supported =
       file.name.toLowerCase().endsWith(".txt") ||
       file.name.toLowerCase().endsWith(".md");
 
-    if (!isSupported) {
-      setSelectedFile(null);
-      setFileError(
-        "Choose a .txt or .md file. These are the supported processing formats.",
-      );
+    if (!supported) {
+      setFileError("Choose a .txt or .md file.");
       return;
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      setSelectedFile(null);
       setFileError("The maximum file size is 10 MB.");
       return;
     }
 
-    setSelectedFile(file);
+    upload.mutate(file);
   }
 
-  function handleUpload(event: FormEvent<HTMLFormElement>) {
+  function handleDrop(event: DragEvent<HTMLLabelElement>) {
     event.preventDefault();
-
-    if (!selectedFile) {
-      setFileError("Choose a file first.");
-      return;
-    }
-
-    upload.mutate(selectedFile, {
-      onSuccess: () => setSelectedFile(null),
-    });
+    handleUploadFile(event.dataTransfer.files[0]);
   }
 
   if (knowledgeBase.isPending) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-slate-300">
+      <main className="flex min-h-screen items-center justify-center bg-ink text-muted">
         Loading knowledge base…
       </main>
     );
@@ -109,11 +205,11 @@ export function KnowledgeBaseDetailPage() {
 
   if (knowledgeBase.isError || !knowledgeBase.data) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-white">
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-ink p-6 text-text">
         <p>Could not load this knowledge base.</p>
         <Link
           to="/dashboard"
-          className="mt-4 inline-block text-indigo-300 hover:text-indigo-200"
+          className="text-brand-soft hover:text-white"
         >
           Back to dashboard
         </Link>
@@ -122,196 +218,370 @@ export function KnowledgeBaseDetailPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
-
-      <section className="mx-auto max-w-7xl px-6 py-12">
-        <div className="flex flex-wrap items-start justify-between gap-6">
-          <div>
-            <p className="text-sm font-medium tracking-wide text-indigo-300">
-              KNOWLEDGE BASE
-            </p>
-
-            <h1 className="mt-3 text-3xl font-semibold">
-              {knowledgeBase.data.name}
-            </h1>
-
-            {knowledgeBase.data.description && (
-              <p className="mt-3 max-w-3xl text-slate-400">
-                {knowledgeBase.data.description}
-              </p>
-            )}
-          </div>
-
+    <div className="flex h-dvh flex-col overflow-hidden bg-ink text-text">
+      <header className="flex h-[68px] shrink-0 items-center justify-between border-b border-line px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-5">
           <Link
             to="/dashboard"
-            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-indigo-400/30 hover:bg-indigo-400/10 hover:text-white"
+            aria-label="Back to dashboard"
+            className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-edge text-muted transition hover:border-brand hover:text-white"
           >
-            <span aria-hidden="true">←</span>
-            Back
+            <ArrowLeft size={18} aria-hidden="true" />
           </Link>
+
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-sm font-semibold sm:text-base">
+              {knowledgeBase.data.name}
+            </h1>
+            <p className="text-xs text-dim">
+              Knowledge base · {documents.data?.length ?? 0}{" "}
+              {(documents.data?.length ?? 0) === 1 ? "document" : "documents"}
+            </p>
+          </div>
         </div>
 
-        <div className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <section className="rounded-2xl border border-white/10 bg-slate-900/80 p-6">
-            {/* Documents section */}
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-semibold">Documents</h2>
-                <p className="mt-1 text-sm text-slate-400">
-                  Upload and process files for retrieval.
+        <div className="hidden sm:block">
+          <Logo />
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1">
+        <aside className="hidden w-[300px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-line bg-rail p-5 lg:flex">
+          <button
+            type="button"
+            onClick={startNewChat}
+            disabled={!hasReadyDocuments || ask.isPending}
+            className="flex h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-btn text-sm font-semibold text-white transition hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            + New chat
+          </button>
+
+          <p className={`${sectionLabel} mt-3`}>RECENT CHATS</p>
+
+          {conversations.isPending && (
+            <p className="px-2 py-2 text-sm text-dim">Loading chats…</p>
+          )}
+
+          {conversations.isError && (
+            <button
+              type="button"
+              onClick={() => void conversations.refetch()}
+              className="rounded-lg px-2 py-2 text-left text-sm text-amber hover:bg-white/5"
+            >
+              Could not load chats. Try again.
+            </button>
+          )}
+
+          {conversations.data?.length === 0 && (
+            <p className="px-2 py-2 text-sm text-dim">
+              Your conversations will appear here.
+            </p>
+          )}
+
+          <div className="grid gap-1">
+            {conversations.data?.map((conversation) => (
+              <button
+                key={conversation.id}
+                type="button"
+                onClick={() => openConversation(conversation.id)}
+                className={`min-w-0 rounded-xl border px-3 py-2.5 text-left transition ${
+                  conversationId === conversation.id
+                    ? "border-brand/40 bg-brand/10 text-brand-soft"
+                    : "border-transparent text-muted hover:bg-white/5"
+                }`}
+              >
+                <span className="block truncate text-sm">
+                  {conversation.title}
+                </span>
+                <span className="mt-1 block text-xs text-dim">
+                  {conversation._count.messages} messages
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="my-2 border-t border-line" />
+          <p className={sectionLabel}>DOCUMENTS</p>
+
+          {documents.isPending && (
+            <p className="px-1 py-2 text-sm text-dim">Loading documents…</p>
+          )}
+
+          {documents.isError && (
+            <button
+              type="button"
+              onClick={() => void documents.refetch()}
+              className="rounded-lg px-1 py-2 text-left text-sm text-amber"
+            >
+              Could not load documents. Try again.
+            </button>
+          )}
+
+          {documents.data?.map((document) => {
+            const canProcess =
+              document.status === "UPLOADED" ||
+              document.status === "FAILED" ||
+              document.status === "CHUNKED";
+
+            const processingThisDocument =
+              processDocument.isPending &&
+              processDocument.variables === document.id;
+
+            return (
+              <article
+                key={document.id}
+                className="rounded-xl border border-line bg-panel/70 p-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 truncate text-sm font-medium">
+                    {document.originalName}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full border px-2 py-1 font-mono text-[9px] ${statusClassName(document.status)}`}
+                  >
+                    {document.status}
+                  </span>
+                </div>
+
+                <div className="mt-2 flex items-center justify-between gap-2 text-xs text-dim">
+                  <span>{formatFileSize(document.sizeBytes)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDocumentToDelete(document)}
+                    disabled={deleteDocument.isPending}
+                    className="cursor-pointer text-dim hover:text-amber disabled:opacity-50"
+                  >
+                    Delete
+                  </button>
+                </div>
+
+                {document.status !== "READY" && (
+                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
+                    {document.status === "PROCESSING" ? (
+                      <div className="h-full w-2/5 animate-sweep bg-brand" />
+                    ) : (
+                      <div className="h-full w-full bg-brand/35" />
+                    )}
+                  </div>
+                )}
+
+                {canProcess && (
+                  <button
+                    type="button"
+                    onClick={() => processDocument.mutate(document.id)}
+                    disabled={processDocument.isPending}
+                    className="mt-2 text-xs font-medium text-brand-soft hover:text-white disabled:opacity-50"
+                  >
+                    {processingThisDocument
+                      ? "Processing…"
+                      : document.status === "FAILED"
+                        ? "Retry processing"
+                        : "Process document"}
+                  </button>
+                )}
+
+                {document.errorMessage && (
+                  <p className="mt-2 text-xs text-amber">
+                    {document.errorMessage}
+                  </p>
+                )}
+              </article>
+            );
+          })}
+
+          <label
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={handleDrop}
+            className="mt-auto flex min-h-28 shrink-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-edge p-4 text-center transition hover:border-brand"
+          >
+            <Upload size={20} aria-hidden="true" className="text-brand-soft" />
+            <span className="text-sm font-medium">Drop a file to upload</span>
+            <span className="text-xs text-dim">TXT or Markdown · max 10 MB</span>
+            <input
+              type="file"
+              accept=".txt,.md,text/plain,text/markdown"
+              className="sr-only"
+              onChange={(event) => handleUploadFile(event.target.files?.[0])}
+            />
+          </label>
+
+          {(fileError || upload.isPending) && (
+            <p
+              role={fileError ? "alert" : "status"}
+              className={`text-xs ${fileError ? "text-amber" : "text-muted"}`}
+            >
+              {fileError || "Uploading document…"}
+            </p>
+          )}
+        </aside>
+
+        <main className="flex min-w-0 flex-1 flex-col bg-radial-[at_50%_0%] from-brand/10 to-transparent to-45%">
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 sm:px-8 lg:px-10">
+            {!hasReadyDocuments && (
+              <div className="m-auto max-w-lg rounded-2xl border border-amber/20 bg-amber/5 p-6 text-center">
+                <h2 className="font-display text-lg font-semibold">
+                  Process a document to start chatting
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  Once a document is ready, you can ask questions and inspect
+                  the sources used in each answer.
                 </p>
               </div>
-              {documents.data && (
-                <span className="text-sm text-slate-400">
-                  {documents.data.length}{" "}
-                  {documents.data.length === 1 ? "document" : "documents"}
-                </span>
-              )}
-            </div>
-
-            {documents.isPending && (
-              <p className="mt-8 text-sm text-slate-400">Loading documents…</p>
             )}
 
-            {documents.isError && (
-              <div className="mt-8 rounded-xl border border-red-400/20 bg-red-400/5 p-4">
-                <p className="text-sm text-red-300">
-                  Could not load documents.
+            {hasReadyDocuments && !conversationId && (
+              <div className="m-auto flex max-w-xl flex-col items-center text-center">
+                <span className="flex size-12 items-center justify-center rounded-2xl bg-brand/15 text-brand-soft">
+                  <Sparkles size={22} aria-hidden="true" />
+                </span>
+                <h2 className="mt-4 font-display text-2xl font-semibold">
+                  Ask your documents
+                </h2>
+                <p className="mt-2 text-sm leading-6 text-muted">
+                  Answers are grounded in this knowledge base and include
+                  citations you can check.
                 </p>
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                  {["Who is mentioned in these documents?", "Summarize the key ideas"].map(
+                    (suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => setQuestion(suggestion)}
+                        className="rounded-full border border-edge px-3.5 py-2 text-xs text-muted transition hover:border-brand hover:text-white"
+                      >
+                        {suggestion}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+            )}
+
+            {conversationId && messages.isPending && (
+              <p className="m-auto text-sm text-muted">Loading conversation…</p>
+            )}
+
+            {conversationId && messages.isError && (
+              <div className="m-auto rounded-xl border border-amber/20 bg-amber/5 p-4 text-sm text-amber">
+                Could not load this conversation.
                 <button
-                  onClick={() => void documents.refetch()}
-                  className="mt-3 cursor-pointer text-sm text-indigo-300 hover:text-indigo-200"
+                  type="button"
+                  onClick={() => void messages.refetch()}
+                  className="ml-2 underline"
                 >
                   Try again
                 </button>
               </div>
             )}
 
-            {documents.isSuccess && documents.data.length === 0 && (
-              <div className="mt-8 rounded-xl border border-dashed border-white/15 p-8 text-center">
-                <h3 className="font-medium">No documents yet</h3>
-                <p className="mt-2 text-sm text-slate-400">
-                  Upload a text or Markdown file to get started.
-                </p>
+            {conversationId && messages.data && (
+              <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+                {messages.data.map((message) => (
+                  <MessageBubble
+                    key={message.id}
+                    message={message}
+                    onCitationClick={setActiveSourceId}
+                  />
+                ))}
               </div>
             )}
 
-            {documents.isSuccess && documents.data.length > 0 && (
-              <div className="mt-6 grid gap-4">
-                {documents.data.map((document) => {
-                  const canProcess =
-                    document.status === "UPLOADED" ||
-                    document.status === "FAILED" ||
-                    document.status === "CHUNKED";
+            {ask.isPending && <RetrievalLoader question={question} />}
+            <div />
+          </div>
 
-                  const isProcessingThisDocument =
-                    processDocument.isPending &&
-                    processDocument.variables === document.id;
-
-                  return (
-                    <article
-                      key={document.id}
-                      className="rounded-xl border border-white/10 bg-slate-950/70 p-5"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <h3 className="truncate font-medium">
-                            {document.originalName}
-                          </h3>
-                          <p className="mt-1 text-sm text-slate-500">
-                            {formatFileSize(document.sizeBytes)} ·{" "}
-                            {new Date(document.createdAt).toLocaleDateString()}
-                          </p>
-                        </div>
-
-                        <span
-                          className={`rounded-full border px-3 py-1 text-xs font-medium ${statusClassName(document.status)}`}
-                        >
-                          {document.status}
-                        </span>
-                      </div>
-
-                      {document.errorMessage && (
-                        <p className="mt-3 text-sm text-red-300">
-                          {document.errorMessage}
-                        </p>
-                      )}
-
-                      {canProcess && (
-                        <button
-                          onClick={() => processDocument.mutate(document.id)}
-                          disabled={processDocument.isPending}
-                          className="mt-4 cursor-pointer rounded-lg bg-indigo-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {isProcessingThisDocument
-                            ? "Processing…"
-                            : document.status === "FAILED"
-                              ? "Retry processing"
-                              : "Process document"}
-                        </button>
-                      )}
-                      {/* Delete button */}
-                      <button
-                        type="button"
-                        onClick={() => setDocumentToDelete(document)}
-                        disabled={deleteDocument.isPending}
-                        className="mt-4 ml-3 cursor-pointer rounded-lg border border-red-400/30 px-3 py-2 text-sm font-semibold text-red-300 transition hover:bg-red-400/10 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Delete
-                      </button>
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          <aside className="h-fit rounded-2xl border border-white/10 bg-slate-900/80 p-6">
-            {/* Upload form */}
-            <h2 className="text-xl font-semibold">Upload a document</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-400">
-              Currently, TXT and Markdown files can be processed. Maximum size:
-              10 MB.
-            </p>
-
-            <form onSubmit={handleUpload} className="mt-6 grid gap-4">
-              <input
-                type="file"
-                accept=".txt,.md,text/plain,text/markdown"
-                onChange={(event) => handleFileChange(event.target.files?.[0])}
-                className="block w-full cursor-pointer rounded-lg border border-white/10 bg-slate-950 text-sm text-slate-300 file:mr-4 file:cursor-pointer file:border-0 file:bg-indigo-500 file:px-4 file:py-3 file:font-medium file:text-white hover:file:bg-indigo-400"
-              />
-
-              {selectedFile && (
-                <p className="break-all text-sm text-slate-400">
-                  Selected: {selectedFile.name}
+          <div className="shrink-0 border-t border-line/70 px-4 pt-4 pb-5 sm:px-8 lg:px-10">
+            <div className="mx-auto w-full max-w-4xl">
+              {questionError && (
+                <p role="alert" className="mb-2 text-sm text-amber">
+                  {questionError}
                 </p>
               )}
 
-              {fileError && <p className="text-sm text-red-300">{fileError}</p>}
+              {!hasReadyDocuments && (
+                <p className="mb-2 text-sm text-dim">
+                  Add and process a document before asking a question.
+                </p>
+              )}
 
-              <button
-                type="submit"
-                disabled={!selectedFile || upload.isPending}
-                className="cursor-pointer rounded-lg bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60"
+              <form
+                onSubmit={handleAsk}
+                className="rounded-2xl bg-linear-90 from-brand to-mint p-[1.5px]"
               >
-                {upload.isPending ? "Uploading…" : "Upload document"}
-              </button>
-            </form>
-          </aside>
-        </div>
-        <div className="mt-8">
-          <AskPanel
-            knowledgeBaseId={knowledgeBaseId}
-            hasReadyDocuments={hasReadyDocuments}
-          />
-        </div>
-      </section>
+                <div className="flex items-end gap-3 rounded-[15px] bg-panel px-4 py-3">
+                  <label htmlFor="knowledge-question" className="sr-only">
+                    Ask a question about your documents
+                  </label>
+                  <textarea
+                    id="knowledge-question"
+                    value={question}
+                    onChange={(event) => {
+                      setQuestion(event.target.value);
+                      setQuestionError("");
+                    }}
+                    onKeyDown={handleQuestionKeyDown}
+                    maxLength={1000}
+                    rows={2}
+                    placeholder="Ask a question about your documents…"
+                    disabled={!hasReadyDocuments || ask.isPending}
+                    className="max-h-36 min-h-12 min-w-0 flex-1 resize-y bg-transparent py-2 text-sm text-text outline-none placeholder:text-dim disabled:opacity-60"
+                  />
+
+                  <span className="pb-1 font-mono text-[10px] text-dim">
+                    {question.length}/1000
+                  </span>
+
+                  <button
+                    type="submit"
+                    aria-label="Send question"
+                    disabled={
+                      !hasReadyDocuments ||
+                      ask.isPending ||
+                      question.trim().length < 3
+                    }
+                    className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-brand-btn text-lg text-white transition hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    ↑
+                  </button>
+                </div>
+              </form>
+
+              <p className="mt-2 text-center text-[11px] text-dim">
+                Enter to send · Shift + Enter for a new line
+              </p>
+            </div>
+          </div>
+        </main>
+
+        <aside className="hidden w-[340px] shrink-0 flex-col gap-3 overflow-y-auto border-l border-line bg-rail p-5 xl:flex">
+          <div>
+            <h2 className="font-display font-semibold">Sources used</h2>
+            <p className="mt-1 text-xs text-dim">
+              Click a citation in an answer to highlight its source.
+            </p>
+          </div>
+
+          {sources.map((source) => (
+            <SourceCard
+              key={`${source.documentId}-${source.chunkIndex}-${source.source}`}
+              source={source}
+              active={activeSourceId === source.source}
+            />
+          ))}
+
+          {sources.length === 0 && (
+            <p className="mt-2 text-sm leading-6 text-dim">
+              Sources appear here after an answer.
+            </p>
+          )}
+        </aside>
+      </div>
 
       {documentToDelete &&
         createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm"
             onMouseDown={(event) => {
               if (event.target === event.currentTarget) {
                 setDocumentToDelete(null);
@@ -322,45 +592,37 @@ export function KnowledgeBaseDetailPage() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="delete-document-title"
-              className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl shadow-black/40"
+              className="w-full max-w-md rounded-2xl border border-line bg-panel p-6 shadow-2xl"
             >
-              <div className="mb-5 flex size-12 items-center justify-center rounded-xl border border-red-400/20 bg-red-400/10 text-red-300">
-                <span aria-hidden="true" className="text-xl">
-                  !
-                </span>
-              </div>
-
               <h2
                 id="delete-document-title"
-                className="text-xl font-semibold text-white"
+                className="font-display text-xl font-semibold"
               >
                 Delete this document?
               </h2>
-
-              <p className="mt-2 break-words text-sm leading-6 text-slate-400">
+              <p className="mt-2 break-words text-sm leading-6 text-muted">
                 “{documentToDelete.originalName}” and its processed chunks will
-                be permanently removed. This action cannot be undone.
+                be removed.
               </p>
 
-              <div className="mt-7 flex justify-end gap-3">
+              <div className="mt-6 flex justify-end gap-3">
                 <button
                   type="button"
                   onClick={() => setDocumentToDelete(null)}
                   disabled={deleteDocument.isPending}
-                  className="cursor-pointer rounded-lg border border-white/10 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-lg border border-edge px-4 py-2.5 text-sm hover:bg-white/5 disabled:opacity-50"
                 >
                   Cancel
                 </button>
-
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={() =>
                     deleteDocument.mutate(documentToDelete.id, {
                       onSuccess: () => setDocumentToDelete(null),
-                    });
-                  }}
+                    })
+                  }
                   disabled={deleteDocument.isPending}
-                  className="cursor-pointer rounded-lg bg-red-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-lg bg-red-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-400 disabled:opacity-50"
                 >
                   {deleteDocument.isPending ? "Deleting…" : "Delete document"}
                 </button>
@@ -369,6 +631,84 @@ export function KnowledgeBaseDetailPage() {
           </div>,
           document.body,
         )}
-    </main>
+    </div>
+  );
+}
+
+function MessageBubble({
+  message,
+  onCitationClick,
+}: {
+  message: ConversationMessage;
+  onCitationClick: (sourceId: string) => void;
+}) {
+  const isUser = message.role === "USER";
+
+  return (
+    <article
+      className={`flex w-fit max-w-[90%] flex-col gap-2 rounded-2xl border px-4 py-3.5 sm:max-w-[78%] ${
+        isUser
+          ? "self-end rounded-br-sm border-brand/25 bg-[#262a5c]/80"
+          : "self-start rounded-bl-sm border-line bg-panel/80"
+      }`}
+    >
+      <p className="text-xs font-medium text-dim">
+        {isUser ? "You" : "KnowFlow AI"}
+      </p>
+      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-text">
+        <AnswerWithCitations
+          text={message.content}
+          onCitationClick={onCitationClick}
+        />
+      </p>
+    </article>
+  );
+}
+
+function SourceCard({
+  source,
+  active,
+}: {
+  source: AskSource;
+  active: boolean;
+}) {
+  const hasScore = Number.isFinite(source.similarity);
+
+  return (
+    <article
+      id={`source-${source.source}`}
+      className={`rounded-2xl border p-4 transition ${
+        active
+          ? "border-mint/60 bg-mint/5"
+          : "border-line bg-panel/50"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-3 font-mono text-xs">
+        <span className="text-mint">
+          {source.source} · Chunk {source.chunkIndex + 1}
+        </span>
+        {hasScore && (
+          <span className="text-muted">
+            {source.similarity.toFixed(2)}
+          </span>
+        )}
+      </div>
+
+      {hasScore && (
+        <div className="my-3 h-1 overflow-hidden rounded-full bg-line">
+          <div
+            className="h-full rounded-full bg-mint"
+            style={{
+              width: `${Math.max(0, Math.min(source.similarity, 1)) * 100}%`,
+            }}
+          />
+        </div>
+      )}
+
+      <p className="text-sm leading-5 text-text">{source.documentName}</p>
+      <p className="mt-1 text-xs text-dim">
+        Source chunk {source.chunkIndex + 1}
+      </p>
+    </article>
   );
 }

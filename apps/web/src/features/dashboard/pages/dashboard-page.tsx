@@ -1,11 +1,14 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../../auth/hooks/use-auth";
 import {
   useCreateKnowledgeBase,
   useKnowledgeBases,
 } from "../../knowledge-bases/hooks/use-knowledge-bases";
-import { AINetworkBackground } from "../../../components/ui/ai-network-background";
+import { HeroFlow } from "../../../components/ui/hero-flow";
+
+const fieldClassName =
+  "w-full rounded-xl border border-edge bg-ink px-4 text-sm text-text outline-none placeholder:text-dim focus:border-brand focus:ring-2 focus:ring-brand/20";
 
 export function DashboardPage() {
   const { data: user } = useCurrentUser();
@@ -14,13 +17,27 @@ export function DashboardPage() {
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [search, setSearch] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
+
+  const filteredKnowledgeBases = useMemo(() => {
+    const bases = knowledgeBases.data ?? [];
+    const query = search.trim().toLowerCase();
+
+    if (!query) return bases;
+
+    return bases.filter((base) => base.name.toLowerCase().includes(query));
+  }, [knowledgeBases.data, search]);
 
   function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    const trimmedName = name.trim();
+    if (!trimmedName) return;
+
     createKnowledgeBase.mutate(
       {
-        name: name.trim(),
+        name: trimmedName,
         ...(description.trim() ? { description: description.trim() } : {}),
       },
       {
@@ -33,133 +50,227 @@ export function DashboardPage() {
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
-      <section className="mx-auto max-w-7xl px-6 py-12">
-        <div className="relative isolate">
-          <AINetworkBackground />
-
-          <div className="pointer-events-none relative z-10">
-            <p className="text-sm font-medium tracking-wide text-indigo-300">
-              KNOWLEDGE WORKSPACE
+    <main className="dot-grid min-h-[calc(100vh-72px)]">
+      <section className="mx-auto max-w-7xl px-6 pt-10 pb-12 lg:px-10">
+        <div className="flex items-center justify-between gap-8">
+          <div className="flex min-w-0 max-w-3xl flex-col gap-4">
+            <p className="font-mono text-xs font-medium tracking-[0.16em] text-mint">
+              RETRIEVAL-AUGMENTED WORKSPACE
             </p>
 
-            <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">
-              Good to see you{user?.displayName ? `, ${user.displayName}` : ""}
+            <h1 className="font-display text-4xl leading-tight font-bold tracking-tight sm:text-5xl">
+              Good to see you, {user?.displayName ?? "there"}.
+              <br />
+              <span className="text-brand-soft">
+                Ask your documents anything.
+              </span>
             </h1>
 
-            <p className="mt-3 max-w-2xl text-slate-400">
-              Create a knowledge base, add documents, and ask questions grounded
-              in your sources.
+            <p className="max-w-2xl text-muted">
+              Upload sources, and every answer comes back with citations you can
+              check.
             </p>
           </div>
+
+          <HeroFlow />
         </div>
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-          <section className="rounded-2xl border border-white/10 bg-slate-900/80 p-6 sm:p-8">
-            <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="mt-8 flex flex-col gap-6 lg:flex-row">
+          <section className="flex min-w-0 flex-1 flex-col rounded-2xl border border-line bg-panel/95 p-6 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h2 className="text-xl font-semibold">Your knowledge bases</h2>
-                <p className="mt-2 text-sm text-slate-400">
+                <h2 className="font-display text-xl font-semibold">
+                  Your knowledge bases
+                </h2>
+                <p className="mt-1.5 text-sm text-muted">
                   Organize documents into focused workspaces.
                 </p>
               </div>
+
+              {knowledgeBases.data && knowledgeBases.data.length > 0 && (
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search workspaces"
+                  aria-label="Search workspaces"
+                  className="h-10 w-full rounded-lg border border-edge bg-ink px-3 text-sm outline-none placeholder:text-dim focus:border-brand sm:w-60"
+                />
+              )}
             </div>
 
             {knowledgeBases.isPending && (
-              <p className="mt-8 text-sm text-slate-400">
+              <p className="mt-8 text-sm text-muted">
                 Loading knowledge bases…
               </p>
             )}
 
             {knowledgeBases.isError && (
-              <div className="mt-8 rounded-xl border border-red-400/20 bg-red-400/5 p-4">
-                <p className="text-sm text-red-300">
+              <div
+                role="alert"
+                className="mt-6 rounded-xl border border-amber/30 bg-amber/5 p-4"
+              >
+                <p className="text-sm text-amber">
                   Could not load your knowledge bases.
                 </p>
                 <button
+                  type="button"
                   onClick={() => void knowledgeBases.refetch()}
-                  className="mt-3 cursor-pointer text-sm font-medium text-indigo-300 hover:text-indigo-200"
+                  className="mt-3 cursor-pointer text-sm font-medium text-brand-soft hover:text-white"
                 >
                   Try again
                 </button>
               </div>
             )}
 
-            {knowledgeBases.isSuccess && knowledgeBases.data.length === 0 && (
-              <div className="mt-8 rounded-xl border border-dashed border-white/15 p-8 text-center">
-                <h3 className="font-medium">No knowledge bases yet</h3>
-                <p className="mt-2 text-sm text-slate-400">
-                  Create one using the form to get started.
-                </p>
-              </div>
-            )}
+            {knowledgeBases.isSuccess &&
+              knowledgeBases.data.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => nameRef.current?.focus()}
+                  className="mt-6 flex min-h-60 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-edge text-sm text-muted transition hover:border-brand hover:bg-brand/5"
+                >
+                  <span className="flex size-11 items-center justify-center rounded-full border border-brand text-2xl text-brand-soft">
+                    +
+                  </span>
+                  <span className="font-medium">
+                    Add your first workspace
+                  </span>
+                  <span className="text-xs text-dim">
+                    Start by giving your documents a home.
+                  </span>
+                </button>
+              )}
 
-            {knowledgeBases.isSuccess && knowledgeBases.data.length > 0 && (
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                {knowledgeBases.data.map((knowledgeBase) => (
+            {knowledgeBases.isSuccess &&
+              knowledgeBases.data.length > 0 &&
+              filteredKnowledgeBases.length === 0 && (
+                <p className="mt-8 text-sm text-muted">
+                  No workspaces match “{search}”.
+                </p>
+              )}
+
+            {filteredKnowledgeBases.length > 0 && (
+              <div className="mt-6 grid gap-4 md:grid-cols-2">
+                {filteredKnowledgeBases.map((knowledgeBase) => (
                   <Link
                     key={knowledgeBase.id}
                     to={`/knowledge-bases/${knowledgeBase.id}`}
-                    className="block rounded-xl border border-white/10 bg-slate-950/70 p-5 transition hover:border-indigo-400/40"
+                    className="flex min-h-60 flex-col gap-3 rounded-2xl border border-brand/40 bg-linear-160 from-[#171b3a] to-[#0f1428] p-5 transition hover:-translate-y-0.5 hover:border-brand"
                   >
-                    <h3 className="truncate font-semibold">
+                    <div className="flex items-center justify-between">
+                      <span className="flex size-11 items-center justify-center rounded-xl bg-[#262a5c] text-brand-soft">
+                        <svg
+                          width="22"
+                          height="22"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          aria-hidden="true"
+                        >
+                          <path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z" />
+                          <path d="M4 20a2 2 0 0 0 2 1h13" />
+                        </svg>
+                      </span>
+
+                      <span className="rounded-full border border-mint/25 bg-mint/10 px-2.5 py-1 font-mono text-[10px] tracking-wide text-mint">
+                        WORKSPACE
+                      </span>
+                    </div>
+
+                    <h3 className="font-display text-lg font-semibold">
                       {knowledgeBase.name}
                     </h3>
-                    <p className="mt-2 text-sm text-slate-400">
-                      {knowledgeBase.description || "No description"}
+
+                    <p className="line-clamp-2 text-sm leading-relaxed text-muted">
+                      {knowledgeBase.description || "No description added."}
                     </p>
-                    <p className="mt-4 text-xs text-slate-500">
-                      Created{" "}
-                      {new Date(knowledgeBase.createdAt).toLocaleDateString()}
-                    </p>
+
+                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/5 pt-3 text-xs text-dim">
+                      <span>
+                        Created{" "}
+                        {new Date(
+                          knowledgeBase.createdAt,
+                        ).toLocaleDateString()}
+                      </span>
+                      <span className="font-medium text-brand-soft">
+                        Open →
+                      </span>
+                    </div>
                   </Link>
                 ))}
+
+                <button
+                  type="button"
+                  onClick={() => nameRef.current?.focus()}
+                  className="flex min-h-60 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-edge text-sm text-dim transition hover:border-brand hover:bg-brand/5"
+                >
+                  <span className="flex size-10 items-center justify-center rounded-full border border-brand text-2xl text-brand-soft">
+                    +
+                  </span>
+                  Add another workspace
+                </button>
               </div>
             )}
           </section>
 
-          <aside className="h-fit rounded-2xl border border-white/10 bg-slate-900/80 p-6 sm:p-8">
-            <h2 className="text-xl font-semibold">Create a knowledge base</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-400">
+          <form
+            onSubmit={handleCreate}
+            className="flex flex-col gap-3.5 rounded-2xl border border-line bg-panel/95 p-6 sm:p-7 lg:w-[380px] lg:shrink-0"
+          >
+            <h2 className="font-display text-xl font-semibold">
+              Create a knowledge base
+            </h2>
+            <p className="mb-2 text-sm leading-relaxed text-muted">
               Give this workspace a name and an optional description.
             </p>
 
-            <form onSubmit={handleCreate} className="mt-6 grid gap-5">
-              <label className="grid gap-2 text-sm font-medium text-slate-200">
-                Name
-                <input
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                  placeholder="e.g. Product documentation"
-                  maxLength={100}
-                  required
-                  className="w-full rounded-lg border border-white/10 bg-slate-950 px-3.5 py-3 text-white outline-none placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20"
-                />
-              </label>
+            <label
+              htmlFor="knowledge-base-name"
+              className="text-[13px] font-semibold"
+            >
+              Name
+            </label>
+            <input
+              id="knowledge-base-name"
+              ref={nameRef}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="e.g. Product documentation"
+              maxLength={100}
+              required
+              className={`${fieldClassName} h-12`}
+            />
 
-              <label className="grid gap-2 text-sm font-medium text-slate-200">
-                Description
-                <textarea
-                  value={description}
-                  onChange={(event) => setDescription(event.target.value)}
-                  placeholder="What information belongs here?"
-                  maxLength={500}
-                  rows={4}
-                  className="w-full resize-y rounded-lg border border-white/10 bg-slate-950 px-3.5 py-3 text-white outline-none placeholder:text-slate-600 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/20"
-                />
-              </label>
+            <label
+              htmlFor="knowledge-base-description"
+              className="text-[13px] font-semibold"
+            >
+              Description
+            </label>
+            <textarea
+              id="knowledge-base-description"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="What information belongs here?"
+              maxLength={500}
+              rows={4}
+              className={`${fieldClassName} min-h-32 resize-y py-3.5`}
+            />
 
-              <button
-                type="submit"
-                disabled={createKnowledgeBase.isPending || !name.trim()}
-                className="cursor-pointer rounded-lg bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {createKnowledgeBase.isPending
-                  ? "Creating…"
-                  : "Create knowledge base"}
-              </button>
-            </form>
-          </aside>
+            <button
+              type="submit"
+              disabled={
+                !name.trim() || createKnowledgeBase.isPending
+              }
+              className="mt-3 h-13 cursor-pointer rounded-xl bg-brand-btn text-[15px] font-semibold text-white shadow-[0_10px_30px_rgba(116,103,255,0.25)] transition hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none"
+            >
+              {createKnowledgeBase.isPending
+                ? "Creating…"
+                : "Create knowledge base"}
+            </button>
+          </form>
         </div>
       </section>
     </main>

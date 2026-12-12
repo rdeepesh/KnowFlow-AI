@@ -1,10 +1,11 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 import { ProtectedRoute } from "../features/auth/components/protected-route";
 import { LoginPage } from "../features/auth/pages/login-page";
 import { RegisterPage } from "../features/auth/pages/register-page";
 import { DashboardPage } from "../features/dashboard/pages/dashboard-page";
-import { RootLayout } from "./root-layout";
 import { KnowledgeBaseDetailPage } from "../features/knowledge-bases/pages/knowledge-base-detail-page";
+import { NotFoundPage } from "../pages/not-found-page";
+import { RootLayout } from "./root-layout";
 
 export const router = createBrowserRouter([
   {
@@ -31,10 +32,10 @@ export const router = createBrowserRouter([
         path: "/knowledge-bases/:knowledgeBaseId",
         element: <KnowledgeBaseDetailPage />,
       },
-      {
-        path: "*",
-        element: <Navigate to="/dashboard" replace />,
-      },
     ],
+  },
+  {
+    path: "*",
+    element: <NotFoundPage />,
   },
 ]);
