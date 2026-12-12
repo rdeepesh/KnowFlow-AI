@@ -51,7 +51,7 @@ export function DashboardPage() {
 
   return (
     <main className="dot-grid min-h-[calc(100vh-72px)]">
-      <section className="mx-auto max-w-7xl px-6 pt-10 pb-12 lg:px-10">
+      <section className="w-full px-6 pt-10 pb-12 lg:px-20">
         <div className="flex items-center justify-between gap-8">
           <div className="flex min-w-0 max-w-3xl flex-col gap-4">
             <p className="font-mono text-xs font-medium tracking-[0.16em] text-mint">

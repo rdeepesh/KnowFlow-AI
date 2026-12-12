@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { AuthShell } from "../../../components/auth/auth-shell";
-import { TextField } from "../../../components/ui/text-field";
-import { useLogin } from "../hooks/use-auth";
 import { PasswordField } from "../../../components/ui/password-field";
-import { LogIn } from "lucide-react";
+import { getApiErrorMessage } from "../../../lib/api/get-api-error-message";
+import { useLogin } from "../hooks/use-auth";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -33,7 +32,7 @@ export function LoginPage() {
           New to KnowFlow?{" "}
           <Link
             to="/register"
-            className="font-medium text-indigo-300 hover:text-indigo-200"
+            className="font-semibold text-brand-soft transition hover:text-white"
           >
             Create an account
           </Link>
@@ -41,16 +40,23 @@ export function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit} className="grid gap-5">
-        <TextField
-          label="Email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          required
-        />
+        <label
+          htmlFor="email"
+          className="grid gap-2 text-sm font-semibold text-text"
+        >
+          Email
+          <input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            className="h-12 w-full rounded-xl border border-edge bg-ink px-4 text-sm font-normal text-text outline-none transition placeholder:text-dim/70 focus:border-brand focus:ring-2 focus:ring-brand/20"
+          />
+        </label>
 
         <PasswordField
           label="Password"
@@ -62,13 +68,18 @@ export function LoginPage() {
           required
         />
 
+        {login.isError && (
+          <p role="alert" className="text-sm text-amber">
+            {getApiErrorMessage(login.error)}
+          </p>
+        )}
+
         <button
           type="submit"
           disabled={login.isPending}
-          className="mt-2 inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-indigo-500 px-4 py-3 font-semibold text-white transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2 h-13 cursor-pointer rounded-xl bg-brand-btn text-[15px] font-semibold text-white shadow-[0_10px_30px_rgba(116,103,255,0.35)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-brand-soft focus:ring-offset-2 focus:ring-offset-panel disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <LogIn size={18} aria-hidden="true" />
-          {login.isPending ? "Signing in…" : "Sign in"}
+          {login.isPending ? "Signing in…" : "Sign in →"}
         </button>
       </form>
     </AuthShell>
