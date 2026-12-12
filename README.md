@@ -58,7 +58,7 @@ Set these values:
 ```env
 PORT=8080
 FRONTEND_URI=http://localhost:5173
-DATABASE_URL="postgresql://knowflow:knowflow_dev_password@localhost:5432/knowflow?schema=public"
+DATABASE_URL="postgresql://your-user:user-password@localhost:5432/db-name?schema=public"
 UPLOAD_DIR=storage/uploads
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_GENERATION_MODEL=your_configured_gemini_model
