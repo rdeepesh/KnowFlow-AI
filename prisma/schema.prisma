@@ -16,6 +16,7 @@ model User {
   updatedAt   DateTime @updatedAt
   sessions Session[]
   knowledgeBases KnowledgeBase[]
+  conversations Conversation[]
 }
 
 model Session {
@@ -42,6 +43,7 @@ model KnowledgeBase {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   documents Document[]
+  conversations Conversation[]
 
   @@unique([userId, name])
   @@index([userId, createdAt])
@@ -88,4 +90,40 @@ model DocumentChunk {
   @@unique([documentId, chunkIndex])
   @@index([documentId, chunkIndex])
   @@map("document_chunks")
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+model Conversation {
+  id              String       @id @default(uuid())
+  userId          String       @map("user_id")
+  knowledgeBaseId String       @map("knowledge_base_id")
+  title           String       @db.VarChar(200)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  messages      Message[]
+
+  @@index([userId, updatedAt])
+  @@index([knowledgeBaseId, updatedAt])
+  @@map("conversations")
+}
+
+model Message {
+  id             String      @id @default(uuid())
+  conversationId String      @map("conversation_id")
+  role           MessageRole
+  content        String      @db.Text
+  sources        Json?
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
 }

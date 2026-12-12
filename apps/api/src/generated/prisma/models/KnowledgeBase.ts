@@ -192,6 +192,7 @@ export type KnowledgeBaseWhereInput = {
   updatedAt?: Prisma.DateTimeFilter<"KnowledgeBase"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   documents?: Prisma.DocumentListRelationFilter
+  conversations?: Prisma.ConversationListRelationFilter
 }
 
 export type KnowledgeBaseOrderByWithRelationInput = {
@@ -203,6 +204,7 @@ export type KnowledgeBaseOrderByWithRelationInput = {
   updatedAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
   documents?: Prisma.DocumentOrderByRelationAggregateInput
+  conversations?: Prisma.ConversationOrderByRelationAggregateInput
 }
 
 export type KnowledgeBaseWhereUniqueInput = Prisma.AtLeast<{
@@ -218,6 +220,7 @@ export type KnowledgeBaseWhereUniqueInput = Prisma.AtLeast<{
   updatedAt?: Prisma.DateTimeFilter<"KnowledgeBase"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   documents?: Prisma.DocumentListRelationFilter
+  conversations?: Prisma.ConversationListRelationFilter
 }, "id" | "userId_name">
 
 export type KnowledgeBaseOrderByWithAggregationInput = {
@@ -252,6 +255,7 @@ export type KnowledgeBaseCreateInput = {
   updatedAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutKnowledgeBasesInput
   documents?: Prisma.DocumentCreateNestedManyWithoutKnowledgeBaseInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutKnowledgeBaseInput
 }
 
 export type KnowledgeBaseUncheckedCreateInput = {
@@ -262,6 +266,7 @@ export type KnowledgeBaseUncheckedCreateInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutKnowledgeBaseInput
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutKnowledgeBaseInput
 }
 
 export type KnowledgeBaseUpdateInput = {
@@ -272,6 +277,7 @@ export type KnowledgeBaseUpdateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutKnowledgeBasesNestedInput
   documents?: Prisma.DocumentUpdateManyWithoutKnowledgeBaseNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutKnowledgeBaseNestedInput
 }
 
 export type KnowledgeBaseUncheckedUpdateInput = {
@@ -282,6 +288,7 @@ export type KnowledgeBaseUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutKnowledgeBaseNestedInput
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutKnowledgeBaseNestedInput
 }
 
 export type KnowledgeBaseCreateManyInput = {
@@ -413,6 +420,20 @@ export type KnowledgeBaseUpdateOneRequiredWithoutDocumentsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.KnowledgeBaseUpdateToOneWithWhereWithoutDocumentsInput, Prisma.KnowledgeBaseUpdateWithoutDocumentsInput>, Prisma.KnowledgeBaseUncheckedUpdateWithoutDocumentsInput>
 }
 
+export type KnowledgeBaseCreateNestedOneWithoutConversationsInput = {
+  create?: Prisma.XOR<Prisma.KnowledgeBaseCreateWithoutConversationsInput, Prisma.KnowledgeBaseUncheckedCreateWithoutConversationsInput>
+  connectOrCreate?: Prisma.KnowledgeBaseCreateOrConnectWithoutConversationsInput
+  connect?: Prisma.KnowledgeBaseWhereUniqueInput
+}
+
+export type KnowledgeBaseUpdateOneRequiredWithoutConversationsNestedInput = {
+  create?: Prisma.XOR<Prisma.KnowledgeBaseCreateWithoutConversationsInput, Prisma.KnowledgeBaseUncheckedCreateWithoutConversationsInput>
+  connectOrCreate?: Prisma.KnowledgeBaseCreateOrConnectWithoutConversationsInput
+  upsert?: Prisma.KnowledgeBaseUpsertWithoutConversationsInput
+  connect?: Prisma.KnowledgeBaseWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.KnowledgeBaseUpdateToOneWithWhereWithoutConversationsInput, Prisma.KnowledgeBaseUpdateWithoutConversationsInput>, Prisma.KnowledgeBaseUncheckedUpdateWithoutConversationsInput>
+}
+
 export type KnowledgeBaseCreateWithoutUserInput = {
   id?: string
   name: string
@@ -420,6 +441,7 @@ export type KnowledgeBaseCreateWithoutUserInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   documents?: Prisma.DocumentCreateNestedManyWithoutKnowledgeBaseInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutKnowledgeBaseInput
 }
 
 export type KnowledgeBaseUncheckedCreateWithoutUserInput = {
@@ -429,6 +451,7 @@ export type KnowledgeBaseUncheckedCreateWithoutUserInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutKnowledgeBaseInput
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutKnowledgeBaseInput
 }
 
 export type KnowledgeBaseCreateOrConnectWithoutUserInput = {
@@ -476,6 +499,7 @@ export type KnowledgeBaseCreateWithoutDocumentsInput = {
   createdAt?: Date | string
   updatedAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutKnowledgeBasesInput
+  conversations?: Prisma.ConversationCreateNestedManyWithoutKnowledgeBaseInput
 }
 
 export type KnowledgeBaseUncheckedCreateWithoutDocumentsInput = {
@@ -485,6 +509,7 @@ export type KnowledgeBaseUncheckedCreateWithoutDocumentsInput = {
   userId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  conversations?: Prisma.ConversationUncheckedCreateNestedManyWithoutKnowledgeBaseInput
 }
 
 export type KnowledgeBaseCreateOrConnectWithoutDocumentsInput = {
@@ -510,6 +535,7 @@ export type KnowledgeBaseUpdateWithoutDocumentsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutKnowledgeBasesNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutKnowledgeBaseNestedInput
 }
 
 export type KnowledgeBaseUncheckedUpdateWithoutDocumentsInput = {
@@ -519,6 +545,63 @@ export type KnowledgeBaseUncheckedUpdateWithoutDocumentsInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutKnowledgeBaseNestedInput
+}
+
+export type KnowledgeBaseCreateWithoutConversationsInput = {
+  id?: string
+  name: string
+  description?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  user: Prisma.UserCreateNestedOneWithoutKnowledgeBasesInput
+  documents?: Prisma.DocumentCreateNestedManyWithoutKnowledgeBaseInput
+}
+
+export type KnowledgeBaseUncheckedCreateWithoutConversationsInput = {
+  id?: string
+  name: string
+  description?: string | null
+  userId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  documents?: Prisma.DocumentUncheckedCreateNestedManyWithoutKnowledgeBaseInput
+}
+
+export type KnowledgeBaseCreateOrConnectWithoutConversationsInput = {
+  where: Prisma.KnowledgeBaseWhereUniqueInput
+  create: Prisma.XOR<Prisma.KnowledgeBaseCreateWithoutConversationsInput, Prisma.KnowledgeBaseUncheckedCreateWithoutConversationsInput>
+}
+
+export type KnowledgeBaseUpsertWithoutConversationsInput = {
+  update: Prisma.XOR<Prisma.KnowledgeBaseUpdateWithoutConversationsInput, Prisma.KnowledgeBaseUncheckedUpdateWithoutConversationsInput>
+  create: Prisma.XOR<Prisma.KnowledgeBaseCreateWithoutConversationsInput, Prisma.KnowledgeBaseUncheckedCreateWithoutConversationsInput>
+  where?: Prisma.KnowledgeBaseWhereInput
+}
+
+export type KnowledgeBaseUpdateToOneWithWhereWithoutConversationsInput = {
+  where?: Prisma.KnowledgeBaseWhereInput
+  data: Prisma.XOR<Prisma.KnowledgeBaseUpdateWithoutConversationsInput, Prisma.KnowledgeBaseUncheckedUpdateWithoutConversationsInput>
+}
+
+export type KnowledgeBaseUpdateWithoutConversationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneRequiredWithoutKnowledgeBasesNestedInput
+  documents?: Prisma.DocumentUpdateManyWithoutKnowledgeBaseNestedInput
+}
+
+export type KnowledgeBaseUncheckedUpdateWithoutConversationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  documents?: Prisma.DocumentUncheckedUpdateManyWithoutKnowledgeBaseNestedInput
 }
 
 export type KnowledgeBaseCreateManyUserInput = {
@@ -536,6 +619,7 @@ export type KnowledgeBaseUpdateWithoutUserInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   documents?: Prisma.DocumentUpdateManyWithoutKnowledgeBaseNestedInput
+  conversations?: Prisma.ConversationUpdateManyWithoutKnowledgeBaseNestedInput
 }
 
 export type KnowledgeBaseUncheckedUpdateWithoutUserInput = {
@@ -545,6 +629,7 @@ export type KnowledgeBaseUncheckedUpdateWithoutUserInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   documents?: Prisma.DocumentUncheckedUpdateManyWithoutKnowledgeBaseNestedInput
+  conversations?: Prisma.ConversationUncheckedUpdateManyWithoutKnowledgeBaseNestedInput
 }
 
 export type KnowledgeBaseUncheckedUpdateManyWithoutUserInput = {
@@ -562,10 +647,12 @@ export type KnowledgeBaseUncheckedUpdateManyWithoutUserInput = {
 
 export type KnowledgeBaseCountOutputType = {
   documents: number
+  conversations: number
 }
 
 export type KnowledgeBaseCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   documents?: boolean | KnowledgeBaseCountOutputTypeCountDocumentsArgs
+  conversations?: boolean | KnowledgeBaseCountOutputTypeCountConversationsArgs
 }
 
 /**
@@ -585,6 +672,13 @@ export type KnowledgeBaseCountOutputTypeCountDocumentsArgs<ExtArgs extends runti
   where?: Prisma.DocumentWhereInput
 }
 
+/**
+ * KnowledgeBaseCountOutputType without action
+ */
+export type KnowledgeBaseCountOutputTypeCountConversationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ConversationWhereInput
+}
+
 
 export type KnowledgeBaseSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -595,6 +689,7 @@ export type KnowledgeBaseSelect<ExtArgs extends runtime.Types.Extensions.Interna
   updatedAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   documents?: boolean | Prisma.KnowledgeBase$documentsArgs<ExtArgs>
+  conversations?: boolean | Prisma.KnowledgeBase$conversationsArgs<ExtArgs>
   _count?: boolean | Prisma.KnowledgeBaseCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["knowledgeBase"]>
 
@@ -631,6 +726,7 @@ export type KnowledgeBaseOmit<ExtArgs extends runtime.Types.Extensions.InternalA
 export type KnowledgeBaseInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   documents?: boolean | Prisma.KnowledgeBase$documentsArgs<ExtArgs>
+  conversations?: boolean | Prisma.KnowledgeBase$conversationsArgs<ExtArgs>
   _count?: boolean | Prisma.KnowledgeBaseCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type KnowledgeBaseIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -645,6 +741,7 @@ export type $KnowledgeBasePayload<ExtArgs extends runtime.Types.Extensions.Inter
   objects: {
     user: Prisma.$UserPayload<ExtArgs>
     documents: Prisma.$DocumentPayload<ExtArgs>[]
+    conversations: Prisma.$ConversationPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1049,6 +1146,7 @@ export interface Prisma__KnowledgeBaseClient<T, Null = never, ExtArgs extends ru
   readonly [Symbol.toStringTag]: "PrismaPromise"
   user<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   documents<T extends Prisma.KnowledgeBase$documentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.KnowledgeBase$documentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DocumentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  conversations<T extends Prisma.KnowledgeBase$conversationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.KnowledgeBase$conversationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ConversationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1506,6 +1604,30 @@ export type KnowledgeBase$documentsArgs<ExtArgs extends runtime.Types.Extensions
   take?: number
   skip?: number
   distinct?: Prisma.DocumentScalarFieldEnum | Prisma.DocumentScalarFieldEnum[]
+}
+
+/**
+ * KnowledgeBase.conversations
+ */
+export type KnowledgeBase$conversationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Conversation
+   */
+  select?: Prisma.ConversationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Conversation
+   */
+  omit?: Prisma.ConversationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ConversationInclude<ExtArgs> | null
+  where?: Prisma.ConversationWhereInput
+  orderBy?: Prisma.ConversationOrderByWithRelationInput | Prisma.ConversationOrderByWithRelationInput[]
+  cursor?: Prisma.ConversationWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ConversationScalarFieldEnum | Prisma.ConversationScalarFieldEnum[]
 }
 
 /**

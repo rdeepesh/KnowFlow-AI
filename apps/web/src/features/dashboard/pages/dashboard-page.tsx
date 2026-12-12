@@ -1,16 +1,14 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { LogOut } from "lucide-react";
-import { useCurrentUser, useLogout } from "../../auth/hooks/use-auth";
+import { Link } from "react-router-dom";
+import { useCurrentUser } from "../../auth/hooks/use-auth";
 import {
   useCreateKnowledgeBase,
   useKnowledgeBases,
 } from "../../knowledge-bases/hooks/use-knowledge-bases";
+import { AINetworkBackground } from "../../../components/ui/ai-network-background";
 
 export function DashboardPage() {
-  const navigate = useNavigate();
   const { data: user } = useCurrentUser();
-  const logout = useLogout();
   const knowledgeBases = useKnowledgeBases();
   const createKnowledgeBase = useCreateKnowledgeBase();
 
@@ -34,50 +32,27 @@ export function DashboardPage() {
     );
   }
 
-  function handleLogout() {
-    logout.mutate(undefined, {
-      onSuccess: () => navigate("/login", { replace: true }),
-    });
-  }
-
   return (
     <main className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-white/10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <a href="/dashboard" className="text-lg font-semibold">
-            KnowFlow<span className="text-indigo-400"> AI</span>
-          </a>
+      <section className="mx-auto max-w-7xl px-6 py-12">
+        <div className="relative isolate">
+          <AINetworkBackground />
 
-          <div className="flex items-center gap-4">
-            <span className="hidden text-sm text-slate-400 sm:block">
-              {user?.displayName ?? user?.email}
-            </span>
+          <div className="pointer-events-none relative z-10">
+            <p className="text-sm font-medium tracking-wide text-indigo-300">
+              KNOWLEDGE WORKSPACE
+            </p>
 
-            <button
-              onClick={handleLogout}
-              disabled={logout.isPending}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-200 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <LogOut size={16} aria-hidden="true" />
-              {logout.isPending ? "Signing out…" : "Sign out"}
-            </button>
+            <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">
+              Good to see you{user?.displayName ? `, ${user.displayName}` : ""}
+            </h1>
+
+            <p className="mt-3 max-w-2xl text-slate-400">
+              Create a knowledge base, add documents, and ask questions grounded
+              in your sources.
+            </p>
           </div>
         </div>
-      </header>
-
-      <section className="mx-auto max-w-7xl px-6 py-12">
-        <p className="text-sm font-medium tracking-wide text-indigo-300">
-          KNOWLEDGE WORKSPACE
-        </p>
-
-        <h1 className="mt-3 text-3xl font-semibold sm:text-4xl">
-          Good to see you{user?.displayName ? `, ${user.displayName}` : ""}
-        </h1>
-
-        <p className="mt-3 max-w-2xl text-slate-400">
-          Create a knowledge base, add documents, and ask questions grounded in
-          your sources.
-        </p>
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_380px]">
           <section className="rounded-2xl border border-white/10 bg-slate-900/80 p-6 sm:p-8">

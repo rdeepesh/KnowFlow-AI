@@ -123,35 +123,37 @@ export function KnowledgeBaseDetailPage() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-white">
-      <header className="border-b border-white/10">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <Link to="/dashboard" className="text-lg font-semibold">
-            KnowFlow<span className="text-indigo-400"> AI</span>
-          </Link>
+
+      <section className="mx-auto max-w-7xl px-6 py-12">
+        <div className="flex flex-wrap items-start justify-between gap-6">
+          <div>
+            <p className="text-sm font-medium tracking-wide text-indigo-300">
+              KNOWLEDGE BASE
+            </p>
+
+            <h1 className="mt-3 text-3xl font-semibold">
+              {knowledgeBase.data.name}
+            </h1>
+
+            {knowledgeBase.data.description && (
+              <p className="mt-3 max-w-3xl text-slate-400">
+                {knowledgeBase.data.description}
+              </p>
+            )}
+          </div>
+
           <Link
             to="/dashboard"
-            className="text-sm text-slate-400 hover:text-white"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-indigo-400/30 hover:bg-indigo-400/10 hover:text-white"
           >
-            All knowledge bases
+            <span aria-hidden="true">←</span>
+            Back
           </Link>
         </div>
-      </header>
-
-      <section className="mx-auto max-w-7xl px-6 py-10">
-        <p className="text-sm font-medium tracking-wide text-indigo-300">
-          KNOWLEDGE BASE
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold">
-          {knowledgeBase.data.name}
-        </h1>
-        {knowledgeBase.data.description && (
-          <p className="mt-3 max-w-3xl text-slate-400">
-            {knowledgeBase.data.description}
-          </p>
-        )}
 
         <div className="mt-9 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
           <section className="rounded-2xl border border-white/10 bg-slate-900/80 p-6">
+            {/* Documents section */}
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-xl font-semibold">Documents</h2>
@@ -265,6 +267,7 @@ export function KnowledgeBaseDetailPage() {
           </section>
 
           <aside className="h-fit rounded-2xl border border-white/10 bg-slate-900/80 p-6">
+            {/* Upload form */}
             <h2 className="text-xl font-semibold">Upload a document</h2>
             <p className="mt-2 text-sm leading-6 text-slate-400">
               Currently, TXT and Markdown files can be processed. Maximum size:
@@ -296,12 +299,12 @@ export function KnowledgeBaseDetailPage() {
               </button>
             </form>
           </aside>
-          <div className="mt-8">
-            <AskPanel
-              knowledgeBaseId={knowledgeBaseId}
-              hasReadyDocuments={hasReadyDocuments}
-            />
-          </div>
+        </div>
+        <div className="mt-8">
+          <AskPanel
+            knowledgeBaseId={knowledgeBaseId}
+            hasReadyDocuments={hasReadyDocuments}
+          />
         </div>
       </section>
 

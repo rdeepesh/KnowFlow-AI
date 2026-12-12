@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -12,12 +13,14 @@ import { CurrentUser } from '@nestjs/authentication';
 import { type SearchDto, searchSchema } from './dto/search.schema.js';
 import { AnswerService } from './answer.service.js';
 import { type AskDto, askSchema } from './dto/ask.schema.js';
+import { ConversationService } from './conversation.service.js';
 
 @Controller('knowledge-bases/:knowledgeBaseId')
 export class RetrievalController {
   constructor(
     private readonly retrievalService: RetrievalService,
     private readonly answerService: AnswerService,
+    private readonly conversationService: ConversationService,
   ) {}
 
   @Post('search')
@@ -38,5 +41,26 @@ export class RetrievalController {
     @Body({ schema: askSchema }) dto: AskDto,
   ) {
     return this.answerService.answer(knowledgeBaseId, userId, dto);
+  }
+
+  @Get('conversations')
+  findConversations(
+    @Param('knowledgeBaseId', ParseUUIDPipe) knowledgeBaseId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationService.findAll(knowledgeBaseId, userId);
+  }
+
+  @Get('conversations/:conversationId')
+  findConversationMessages(
+    @Param('knowledgeBaseId', ParseUUIDPipe) knowledgeBaseId: string,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationService.findMessages(
+      knowledgeBaseId,
+      conversationId,
+      userId,
+    );
   }
 }
