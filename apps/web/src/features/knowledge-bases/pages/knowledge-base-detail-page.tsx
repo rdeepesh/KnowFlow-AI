@@ -6,7 +6,9 @@ import {
   type KeyboardEvent,
 } from "react";
 import { ArrowLeft, Sparkles, Upload } from "lucide-react";
+import Markdown from "react-markdown";
 import { Link, useParams } from "react-router-dom";
+import remarkGfm from "remark-gfm";
 import {
   useDeleteDocument,
   useDocuments,
@@ -28,7 +30,6 @@ import type {
 } from "../api/answers.api";
 import { useKnowledgeBase } from "../hooks/use-knowledge-bases";
 import { ConfirmDelete } from "../../../components/ui/confirm-delete";
-import { RetrievalLoader } from "../../../components/ui/retrieval-loader";
 
 const sectionLabel =
   "font-mono text-[11px] font-medium tracking-[0.14em] text-dim";
@@ -44,6 +45,13 @@ function formatFileSize(sizeBytes: number) {
   return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function injectCitationLinks(text: string) {
+  return text.replace(/\[S\d+(?:,\s*S\d+)*\]/g, (match) => {
+    const sourceIds = match.slice(1, -1).split(/,\s*/);
+    return sourceIds.map((id) => `[${id}](#citation-${id})`).join(" ");
+  });
+}
+
 function AnswerWithCitations({
   text,
   onCitationClick,
@@ -51,27 +59,114 @@ function AnswerWithCitations({
   text: string;
   onCitationClick: (sourceId: string) => void;
 }) {
-  const parts = text.split(/(\[S\d+(?:,\s*S\d+)*\])/g);
+  const markdownText = useMemo(() => injectCitationLinks(text), [text]);
 
-  return parts.map((part, index) => {
-    if (!/^\[S\d/.test(part)) {
-      return <span key={index}>{part}</span>;
-    }
+  return (
+    <div className="space-y-2.5 break-words text-sm leading-6 text-text">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          p: ({ children }) => <p className="leading-6">{children}</p>,
+          strong: ({ children }) => (
+            <strong className="font-semibold text-white">{children}</strong>
+          ),
+          em: ({ children }) => <em className="italic">{children}</em>,
+          h1: ({ children }) => (
+            <h3 className="mt-3 font-display text-base font-semibold text-white first:mt-0">
+              {children}
+            </h3>
+          ),
+          h2: ({ children }) => (
+            <h3 className="mt-3 font-display text-base font-semibold text-white first:mt-0">
+              {children}
+            </h3>
+          ),
+          h3: ({ children }) => (
+            <h4 className="mt-2.5 font-display text-[15px] font-semibold text-white first:mt-0">
+              {children}
+            </h4>
+          ),
+          ul: ({ children }) => (
+            <ul className="list-disc space-y-1.5 pl-5 marker:text-brand-soft">
+              {children}
+            </ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="list-decimal space-y-1.5 pl-5 marker:text-brand-soft">
+              {children}
+            </ol>
+          ),
+          li: ({ children }) => (
+            <li className="leading-6 [&>ol]:mt-1.5 [&>p]:my-0 [&>ul]:mt-1.5">
+              {children}
+            </li>
+          ),
+          blockquote: ({ children }) => (
+            <blockquote className="border-l-2 border-brand-soft/50 pl-3 text-muted italic">
+              {children}
+            </blockquote>
+          ),
+          pre: ({ children }) => (
+            <pre className="overflow-x-auto rounded-xl border border-edge bg-ink/90 p-3 font-mono text-xs leading-5 text-text [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0">
+              {children}
+            </pre>
+          ),
+          code: ({ children }) => (
+            <code className="rounded border border-edge/60 bg-ink/80 px-1.5 py-0.5 font-mono text-xs text-brand-soft">
+              {children}
+            </code>
+          ),
+          hr: () => <hr className="my-3 border-edge" />,
+          table: ({ children }) => (
+            <div className="overflow-x-auto rounded-xl border border-edge">
+              <table className="w-full border-collapse text-left text-xs">
+                {children}
+              </table>
+            </div>
+          ),
+          thead: ({ children }) => (
+            <thead className="bg-ink/80 text-dim">{children}</thead>
+          ),
+          th: ({ children }) => (
+            <th className="border-b border-edge px-3 py-2 font-semibold">
+              {children}
+            </th>
+          ),
+          td: ({ children }) => (
+            <td className="border-t border-edge/70 px-3 py-2">{children}</td>
+          ),
+          a: ({ href, children }) => {
+            if (href?.startsWith("#citation-")) {
+              const sourceId = href.slice("#citation-".length);
+              return (
+                <button
+                  type="button"
+                  onClick={() => onCitationClick(sourceId)}
+                  className="mx-0.5 inline-flex items-center rounded-md bg-mint/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-mint transition hover:bg-mint/20"
+                  aria-label={`Show source ${sourceId}`}
+                >
+                  {children}
+                </button>
+              );
+            }
 
-    const sourceIds = part.slice(1, -1).split(/,\s*/);
-
-    return sourceIds.map((sourceId) => (
-      <button
-        key={`${index}-${sourceId}`}
-        type="button"
-        onClick={() => onCitationClick(sourceId)}
-        className="mx-0.5 rounded-md bg-mint/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-mint transition hover:bg-mint/20"
-        aria-label={`Show source ${sourceId}`}
+            return (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-brand-soft underline underline-offset-2 hover:text-white"
+              >
+                {children}
+              </a>
+            );
+          },
+        }}
       >
-        {sourceId}
-      </button>
-    ));
-  });
+        {markdownText}
+      </Markdown>
+    </div>
+  );
 }
 
 function statusClassName(status: DocumentStatus) {
@@ -466,7 +561,7 @@ export function KnowledgeBaseDetailPage() {
                 </div>
               )}
 
-              {hasReadyDocuments && !conversationId && (
+              {hasReadyDocuments && !conversationId && !ask.isPending && (
                 <div className="m-auto flex max-w-xl flex-col items-center text-center">
                   <span className="flex size-12 items-center justify-center rounded-2xl bg-brand/15 text-brand-soft">
                     <Sparkles size={22} aria-hidden="true" />
@@ -500,19 +595,19 @@ export function KnowledgeBaseDetailPage() {
                 </div>
               )}
 
-              {conversationId && messages.data && (
+              {((conversationId && messages.data) || ask.isPending) && (
                 <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
-                  {messages.data.map((message) => (
-                    <MessageBubble
-                      key={message.id}
-                      message={message}
-                      onCitationClick={setActiveSourceId}
-                    />
-                  ))}
+                  {conversationId &&
+                    messages.data?.map((message) => (
+                      <MessageBubble
+                        key={message.id}
+                        message={message}
+                        onCitationClick={setActiveSourceId}
+                      />
+                    ))}
+                  {ask.isPending && <TypingBubble />}
                 </div>
               )}
-
-              {ask.isPending && <RetrievalLoader question={question} />}
             </div>
 
             <div className="shrink-0 border-t border-line/70 px-4 pt-4 pb-5 sm:px-8 lg:px-10">
@@ -637,6 +732,29 @@ export function KnowledgeBaseDetailPage() {
   );
 }
 
+function TypingBubble() {
+  return (
+    <article
+      role="status"
+      aria-live="polite"
+      aria-label="KnowFlow AI is typing"
+      className="flex w-fit flex-col gap-2 self-start rounded-2xl rounded-bl-sm border border-line bg-panel/80 px-4 py-3.5"
+    >
+      <p className="text-xs font-medium text-dim">KnowFlow AI</p>
+      <div className="flex h-5 items-center gap-1.5" aria-hidden="true">
+        {[0, 160, 320].map((delay) => (
+          <span
+            key={delay}
+            className="size-2 animate-typing rounded-full bg-brand-soft"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </div>
+      <span className="sr-only">Generating answer…</span>
+    </article>
+  );
+}
+
 function MessageBubble({
   message,
   onCitationClick,
@@ -657,12 +775,16 @@ function MessageBubble({
       <p className="text-xs font-medium text-dim">
         {isUser ? "You" : "KnowFlow AI"}
       </p>
-      <p className="whitespace-pre-wrap break-words text-sm leading-6 text-text">
+      {isUser ? (
+        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-text">
+          {message.content}
+        </p>
+      ) : (
         <AnswerWithCitations
           text={message.content}
           onCitationClick={onCitationClick}
         />
-      </p>
+      )}
     </article>
   );
 }
