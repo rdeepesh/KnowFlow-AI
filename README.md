@@ -2,6 +2,22 @@
 
 KnowFlow AI is a personal knowledge-base app. Upload TXT or Markdown documents, process them into searchable chunks, and ask questions grounded in those documents with source references.
 
+## Screenshots
+
+### Knowledge Base Workspace & Cited Chat
+
+![KnowFlow AI Workspace and Cited Chat](docs/screenshots/workspace-chat.png)
+
+### Dashboard
+
+![KnowFlow AI Dashboard](docs/screenshots/dashboard.jpg)
+
+### Authentication
+
+| Sign In | Create Account |
+| :---: | :---: |
+| ![KnowFlow AI Sign In](docs/screenshots/login.jpg) | ![KnowFlow AI Create Account](docs/screenshots/register.jpg) |
+
 ## Features
 
 - User registration, login, and session-based authentication
