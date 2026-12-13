@@ -5,7 +5,6 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { createPortal } from "react-dom";
 import { ArrowLeft, Sparkles, Upload } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -28,6 +27,7 @@ import type {
   ConversationMessage,
 } from "../api/answers.api";
 import { useKnowledgeBase } from "../hooks/use-knowledge-bases";
+import { ConfirmDelete } from "../../../components/ui/confirm-delete";
 import { RetrievalLoader } from "../../../components/ui/retrieval-loader";
 
 const sectionLabel =
@@ -621,60 +621,18 @@ export function KnowledgeBaseDetailPage() {
         </div>
       </main>
 
-      {documentToDelete &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-ink/80 p-4 backdrop-blur-sm"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                setDocumentToDelete(null);
-              }
-            }}
-          >
-            <section
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="delete-document-title"
-              className="w-full max-w-md rounded-2xl border border-line bg-panel p-6 shadow-2xl"
-            >
-              <h2
-                id="delete-document-title"
-                className="font-display text-xl font-semibold"
-              >
-                Delete this document?
-              </h2>
-              <p className="mt-2 break-words text-sm leading-6 text-muted">
-                “{documentToDelete.originalName}” and its processed chunks will
-                be removed.
-              </p>
-
-              <div className="mt-6 flex justify-end gap-3">
-                <button
-                  type="button"
-                  onClick={() => setDocumentToDelete(null)}
-                  disabled={deleteDocument.isPending}
-                  className="rounded-lg border border-edge px-4 py-2.5 text-sm hover:bg-white/5 disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    deleteDocument.mutate(documentToDelete.id, {
-                      onSuccess: () => setDocumentToDelete(null),
-                    })
-                  }
-                  disabled={deleteDocument.isPending}
-                  className="rounded-lg bg-red-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-400 disabled:opacity-50"
-                >
-                  {deleteDocument.isPending ? "Deleting…" : "Delete document"}
-                </button>
-              </div>
-            </section>
-          </div>,
-          document.body,
-        )}
+      {documentToDelete && (
+        <ConfirmDelete
+          doc={{
+            id: documentToDelete.id,
+            name: documentToDelete.originalName,
+            size: formatFileSize(documentToDelete.sizeBytes),
+            date: new Date(documentToDelete.createdAt).toLocaleDateString(),
+          }}
+          onCancel={() => setDocumentToDelete(null)}
+          onConfirm={(documentId) => deleteDocument.mutateAsync(documentId)}
+        />
+      )}
     </>
   );
 }
