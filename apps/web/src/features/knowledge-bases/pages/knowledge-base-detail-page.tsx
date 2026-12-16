@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { ArrowLeft, Sparkles, Upload } from "lucide-react";
+import { ArrowLeft, Sparkles, Trash2, Upload } from "lucide-react";
 import Markdown from "react-markdown";
 import { Link, useParams } from "react-router-dom";
 import remarkGfm from "remark-gfm";
@@ -25,10 +25,16 @@ import {
   useAskKnowledgeBase,
   useConversationMessages,
   useConversations,
+  useDeleteConversation,
 } from "../hooks/use-ask-knowledge-base";
-import type { AskSource, ConversationMessage } from "../api/answers.api";
+import type {
+  AskSource,
+  ConversationMessage,
+  ConversationSummary,
+} from "../api/answers.api";
 import { useKnowledgeBase } from "../hooks/use-knowledge-bases";
 import { ConfirmDelete } from "../../../components/ui/confirm-delete";
+import { ConfirmActionDialog } from "../../../components/ui/confirm-action-dialog";
 
 const sectionLabel =
   "font-mono text-[11px] font-medium tracking-[0.14em] text-dim";
@@ -185,6 +191,7 @@ export function KnowledgeBaseDetailPage() {
   const processDocument = useProcessDocument(knowledgeBaseId);
   const deleteDocument = useDeleteDocument(knowledgeBaseId);
   const ask = useAskKnowledgeBase(knowledgeBaseId);
+  const deleteConversation = useDeleteConversation(knowledgeBaseId);
 
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
@@ -196,6 +203,7 @@ export function KnowledgeBaseDetailPage() {
   const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
   const [documentToDelete, setDocumentToDelete] =
     useState<KnowledgeDocument | null>(null);
+  const [conversationToDelete, setConversationToDelete] = useState<ConversationSummary | null>(null);
 
   const conversationId = isNewChat
     ? null
@@ -391,23 +399,31 @@ export function KnowledgeBaseDetailPage() {
 
               <div className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto">
                 {conversations.data?.map((conversation) => (
-                  <button
+                  <div
                     key={conversation.id}
-                    type="button"
-                    onClick={() => openConversation(conversation.id)}
-                    className={`min-w-0 rounded-xl border px-3 py-2.5 text-left transition ${
+                    className={`flex min-w-0 items-center gap-1 rounded-xl border pr-1 transition ${
                       conversationId === conversation.id
-                        ? "border-brand/40 bg-brand/10 text-brand-soft"
-                        : "border-transparent text-muted hover:bg-white/5"
+                        ? "border-brand/40 bg-brand/10"
+                        : "border-transparent hover:bg-white/5"
                     }`}
                   >
-                    <span className="block truncate text-sm">
-                      {conversation.title}
-                    </span>
-                    <span className="mt-1 block text-xs text-dim">
-                      {conversation._count.messages} messages
-                    </span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => openConversation(conversation.id)}
+                      className={`min-w-0 flex-1 px-2 py-2.5 text-left ${conversationId === conversation.id ? "text-brand-soft" : "text-muted"}`}
+                    >
+                      <span className="block truncate text-sm">{conversation.title}</span>
+                      <span className="mt-1 block text-xs text-dim">{conversation._count.messages} messages</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete chat ${conversation.title}`}
+                      onClick={() => setConversationToDelete(conversation)}
+                      className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-dim hover:bg-amber/10 hover:text-amber"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </div>
                 ))}
               </div>
             </div>
@@ -702,6 +718,26 @@ export function KnowledgeBaseDetailPage() {
           onCancel={() => setDocumentToDelete(null)}
           onConfirm={(documentId) => deleteDocument.mutateAsync(documentId)}
         />
+      )}
+      {conversationToDelete && (
+          <ConfirmActionDialog
+            title={`Delete “${conversationToDelete.title}”?`}
+            description={
+              <>
+                <p>This permanently deletes this chat and its {conversationToDelete._count.messages} message{conversationToDelete._count.messages === 1 ? "" : "s"}, including saved answers and citations.</p>
+                <p className="mt-3 font-semibold text-amber">This cannot be undone.</p>
+              </>
+            }
+            confirmLabel="Delete chat"
+            onCancel={() => setConversationToDelete(null)}
+            onConfirm={async () => {
+              await deleteConversation.mutateAsync(conversationToDelete.id);
+              if (conversationId === conversationToDelete.id) {
+                setActiveConversationId(null);
+                setIsNewChat(false);
+              }
+            }}
+          />
       )}
     </>
   );

@@ -6,6 +6,13 @@ import {
   useKnowledgeBases,
 } from "../../knowledge-bases/hooks/use-knowledge-bases";
 import { HeroFlow } from "../../../components/ui/hero-flow";
+import { ConfirmActionDialog } from "../../../components/ui/confirm-action-dialog";
+import { EditKnowledgeBaseDialog } from "../components/edit-knowledge-base-dialog";
+import {
+  useDeleteKnowledgeBase,
+  useUpdateKnowledgeBase,
+} from "../../knowledge-bases/hooks/use-knowledge-bases";
+import type { KnowledgeBase } from "../../knowledge-bases/api/knowledge-bases.api";
 
 const fieldClassName =
   "w-full rounded-xl border border-edge bg-ink px-4 text-sm text-text outline-none placeholder:text-dim focus:border-brand focus:ring-2 focus:ring-brand/20";
@@ -14,10 +21,14 @@ export function DashboardPage() {
   const { data: user } = useCurrentUser();
   const knowledgeBases = useKnowledgeBases();
   const createKnowledgeBase = useCreateKnowledgeBase();
+  const updateKnowledgeBase = useUpdateKnowledgeBase();
+  const deleteKnowledgeBase = useDeleteKnowledgeBase();
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [search, setSearch] = useState("");
+  const [editingKnowledgeBase, setEditingKnowledgeBase] = useState<KnowledgeBase | null>(null);
+  const [knowledgeBaseToDelete, setKnowledgeBaseToDelete] = useState<KnowledgeBase | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
 
   const filteredKnowledgeBases = useMemo(() => {
@@ -153,11 +164,11 @@ export function DashboardPage() {
             {filteredKnowledgeBases.length > 0 && (
               <div className="mt-6 grid gap-4 md:grid-cols-2">
                 {filteredKnowledgeBases.map((knowledgeBase) => (
-                  <Link
+                  <article
                     key={knowledgeBase.id}
-                    to={`/knowledge-bases/${knowledgeBase.id}`}
-                    className="flex min-h-60 flex-col gap-3 rounded-2xl border border-brand/40 bg-linear-160 from-[#171b3a] to-[#0f1428] p-5 transition hover:-translate-y-0.5 hover:border-brand"
+                    className="flex min-h-60 flex-col gap-3 rounded-2xl border border-brand/40 bg-linear-160 from-[#171b3a] to-[#0f1428] p-5 transition hover:border-brand"
                   >
+                    <Link to={`/knowledge-bases/${knowledgeBase.id}`} className="group flex flex-1 flex-col gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand">
                     <div className="flex items-center justify-between">
                       <span className="flex size-11 items-center justify-center rounded-xl bg-[#262a5c] text-brand-soft">
                         <svg
@@ -198,7 +209,17 @@ export function DashboardPage() {
                         Open →
                       </span>
                     </div>
-                  </Link>
+                    </Link>
+                    <div className="flex items-center justify-between gap-3 border-t border-white/5 pt-3">
+                      <span className="text-xs text-dim">
+                        {knowledgeBase._count?.documents ?? 0} documents · {knowledgeBase._count?.conversations ?? 0} chats
+                      </span>
+                      <div className="flex gap-3 text-xs font-medium">
+                        <button type="button" onClick={() => setEditingKnowledgeBase(knowledgeBase)} className="cursor-pointer text-brand-soft hover:text-white">Edit</button>
+                        <button type="button" onClick={() => setKnowledgeBaseToDelete(knowledgeBase)} className="cursor-pointer text-amber hover:text-white">Delete</button>
+                      </div>
+                    </div>
+                  </article>
                 ))}
 
                 <button
@@ -238,7 +259,7 @@ export function DashboardPage() {
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="e.g. Product documentation"
-              maxLength={100}
+              maxLength={80}
               required
               className={`${fieldClassName} h-12`}
             />
@@ -273,6 +294,32 @@ export function DashboardPage() {
           </form>
         </div>
       </section>
+      {editingKnowledgeBase && (
+        <EditKnowledgeBaseDialog
+          knowledgeBase={editingKnowledgeBase}
+          busy={updateKnowledgeBase.isPending}
+          onCancel={() => setEditingKnowledgeBase(null)}
+          onSave={(input) => updateKnowledgeBase.mutateAsync({ id: editingKnowledgeBase.id, input }).then(() => undefined)}
+        />
+      )}
+      {knowledgeBaseToDelete && (
+        <ConfirmActionDialog
+          title={`Delete “${knowledgeBaseToDelete.name}”?`}
+          description={
+            <>
+              <p>This permanently deletes this knowledge base and everything inside it:</p>
+              <ul className="mt-3 list-disc space-y-1 pl-5 text-text">
+                <li>{knowledgeBaseToDelete._count?.documents ?? 0} uploaded document(s), including their processed chunks and saved files</li>
+                <li>{knowledgeBaseToDelete._count?.conversations ?? 0} chat(s), including all messages and citations</li>
+              </ul>
+              <p className="mt-3 font-semibold text-amber">This cannot be undone.</p>
+            </>
+          }
+          confirmLabel="Delete knowledge base"
+          onCancel={() => setKnowledgeBaseToDelete(null)}
+          onConfirm={() => deleteKnowledgeBase.mutateAsync(knowledgeBaseToDelete.id)}
+        />
+      )}
     </main>
   );
 }

@@ -68,3 +68,24 @@ export function useAskKnowledgeBase(knowledgeBaseId: string) {
     },
   });
 }
+
+export function useDeleteConversation(knowledgeBaseId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (conversationId: string) =>
+      answersApi.removeConversation(knowledgeBaseId, conversationId),
+    retry: false,
+    onSuccess: async (_result, conversationId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: conversationKeys.byKnowledgeBase(knowledgeBaseId),
+        }),
+        queryClient.removeQueries({
+          queryKey: conversationKeys.messages(knowledgeBaseId, conversationId),
+        }),
+      ]);
+      toast.success("Chat deleted.");
+    },
+    onError: (error) => toast.error(getApiErrorMessage(error)),
+  });
+}

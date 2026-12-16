@@ -54,4 +54,21 @@ export class ConversationService {
       },
     });
   }
+
+  async remove(
+    knowledgeBaseId: string,
+    conversationId: string,
+    userId: string,
+  ) {
+    const result = await this.prisma.conversation.deleteMany({
+      where: { id: conversationId, knowledgeBaseId, userId },
+    });
+
+    if (result.count === 0) {
+      throw new NotFoundException('Conversation not found');
+    }
+
+    return { id: conversationId, deleted: true };
+  }
+
 }

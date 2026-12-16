@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -49,6 +50,19 @@ export class RetrievalController {
     @CurrentUser('id') userId: string,
   ) {
     return this.conversationService.findAll(knowledgeBaseId, userId);
+  }
+
+  @Delete('conversations/:conversationId')
+  removeConversation(
+    @Param('knowledgeBaseId', ParseUUIDPipe) knowledgeBaseId: string,
+    @Param('conversationId', ParseUUIDPipe) conversationId: string,
+    @CurrentUser('id') userId: string,
+  ) {
+    return this.conversationService.remove(
+      knowledgeBaseId,
+      conversationId,
+      userId,
+    );
   }
 
   @Get('conversations/:conversationId')

@@ -70,4 +70,9 @@ export const answersApi = {
 
     return response.data;
   },
+
+  async removeConversation(knowledgeBaseId: string, conversationId: string): Promise<void> {
+    await api.delete(`/knowledge-bases/${knowledgeBaseId}/conversations/${conversationId}`);
+  },
+
 };
