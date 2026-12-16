@@ -58,7 +58,8 @@ export class AnswerService {
     //   { query: dto.query, topK: dto.topK },
     // );
 
-    const queries = await this.getRetrievalQueries(dto.query);
+    // const queries = await this.getRetrievalQueries(dto.query);
+    const queries = [dto.query];
 
     const resultGroups = await Promise.all(
       queries.map((query) =>

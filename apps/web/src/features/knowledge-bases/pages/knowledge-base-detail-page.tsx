@@ -288,7 +288,7 @@ export function KnowledgeBaseDetailPage() {
     }
 
     if (file.size > 10 * 1024 * 1024) {
-      setFileError("The maximum file size is 10 MB.");
+      setFileError("The maximum file size is 10 MiB.");
       return;
     }
 
@@ -514,7 +514,7 @@ export function KnowledgeBaseDetailPage() {
               />
               <span className="text-sm font-medium">Drop a file to upload</span>
               <span className="text-xs text-dim">
-                TXT or Markdown · max 10 MB
+                TXT or Markdown · max 10 MiB
               </span>
               <input
                 type="file"

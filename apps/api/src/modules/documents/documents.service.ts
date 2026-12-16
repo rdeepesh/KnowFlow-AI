@@ -8,10 +8,10 @@ import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, resolve } from 'node:path';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-const ALLOWED_EXTENSIONS = new Set(['.pdf', '.txt', '.md']);
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = new Set(['.txt', '.md']);
 
 const MIME_TYPES: Record<string, string> = {
-  '.pdf': 'application/pdf',
   '.txt': 'text/plain',
   '.md': 'text/markdown',
 };
@@ -67,6 +67,10 @@ export class DocumentsService {
   ) {
     if (!file?.buffer?.length) {
       throw new BadRequestException('A file is required');
+    }
+
+    if (file.size > MAX_FILE_SIZE || file.buffer.length > MAX_FILE_SIZE) {
+      throw new BadRequestException('The maximum file size is 10 MiB');
     }
 
     const knowledgeBase = await this.prisma.knowledgeBase.findFirst({
@@ -134,15 +138,6 @@ export class DocumentsService {
   }
 
   private validateFileContent(extension: string, buffer: Buffer): void {
-    if (extension === '.pdf') {
-      const header = buffer.subarray(0, 1024);
-
-      if (!header.includes(Buffer.from('%PDF-'))) {
-        throw new BadRequestException('The uploaded file is not a valid PDF');
-      }
-
-      return;
-    }
 
     if (buffer.includes(0)) {
       throw new BadRequestException('The uploaded file is not valid text');
