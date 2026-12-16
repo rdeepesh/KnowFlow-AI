@@ -1,5 +1,7 @@
 import {
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type DragEvent,
   type FormEvent,
@@ -24,20 +26,12 @@ import {
   useConversationMessages,
   useConversations,
 } from "../hooks/use-ask-knowledge-base";
-import type {
-  AskSource,
-  ConversationMessage,
-} from "../api/answers.api";
+import type { AskSource, ConversationMessage } from "../api/answers.api";
 import { useKnowledgeBase } from "../hooks/use-knowledge-bases";
 import { ConfirmDelete } from "../../../components/ui/confirm-delete";
 
 const sectionLabel =
   "font-mono text-[11px] font-medium tracking-[0.14em] text-dim";
-
-const suggestions = [
-  "What did rich dad teach?",
-  "Compare both dads",
-];
 
 function formatFileSize(sizeBytes: number) {
   if (sizeBytes < 1024) return `${sizeBytes} B`;
@@ -205,11 +199,18 @@ export function KnowledgeBaseDetailPage() {
 
   const conversationId = isNewChat
     ? null
-    : activeConversationId ??
-      conversations.data?.[0]?.id ??
-      null;
+    : (activeConversationId ?? conversations.data?.[0]?.id ?? null);
 
   const messages = useConversationMessages(knowledgeBaseId, conversationId);
+
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const container = chatScrollRef.current;
+    if (!container) return;
+
+    container.scrollTop = container.scrollHeight;
+  }, [messages.data?.length, ask.isPending, conversationId]);
 
   const hasReadyDocuments =
     documents.data?.some((document) => document.status === "READY") ?? false;
@@ -258,15 +259,11 @@ export function KnowledgeBaseDetailPage() {
       setQuestion("");
       setActiveSourceId(null);
     } catch {
-      setQuestionError(
-        "Could not get an answer. Your question is still here.",
-      );
+      setQuestionError("Could not get an answer. Your question is still here.");
     }
   }
 
-  function handleQuestionKeyDown(
-    event: KeyboardEvent<HTMLTextAreaElement>,
-  ) {
+  function handleQuestionKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (
       event.key === "Enter" &&
       !event.shiftKey &&
@@ -315,10 +312,7 @@ export function KnowledgeBaseDetailPage() {
     return (
       <main className="dot-grid flex min-h-[calc(100dvh-72px)] flex-col items-center justify-center gap-4 bg-ink p-6 text-text">
         <p>Could not load this knowledge base.</p>
-        <Link
-          to="/dashboard"
-          className="text-brand-soft hover:text-white"
-        >
+        <Link to="/dashboard" className="text-brand-soft hover:text-white">
           Back to dashboard
         </Link>
       </main>
@@ -363,7 +357,7 @@ export function KnowledgeBaseDetailPage() {
         </section>
 
         <div className="flex min-h-0 flex-1 gap-6 px-6 pb-7 lg:px-20">
-          <aside className="hidden w-[260px] shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-panel p-5 lg:flex">
+          <aside className="hidden min-h-0 w-[260px] shrink-0 flex-col gap-3 overflow-hidden rounded-2xl border border-line bg-panel p-5 lg:flex">
             <button
               type="button"
               onClick={startNewChat}
@@ -372,143 +366,141 @@ export function KnowledgeBaseDetailPage() {
             >
               + New chat
             </button>
+            <div className="flex min-h-0 flex-1 flex-col">
+              <p className={`${sectionLabel} my-3`}>RECENT CHATS</p>
 
-            <p className={`${sectionLabel} mt-3`}>RECENT CHATS</p>
+              {conversations.isPending && (
+                <p className="px-2 py-2 text-sm text-dim">Loading chats…</p>
+              )}
 
-            {conversations.isPending && (
-              <p className="px-2 py-2 text-sm text-dim">
-                Loading chats…
-              </p>
-            )}
-
-            {conversations.isError && (
-              <button
-                type="button"
-                onClick={() => void conversations.refetch()}
-                className="rounded-lg px-2 py-2 text-left text-sm text-amber hover:bg-white/5"
-              >
-                Could not load chats. Try again.
-              </button>
-            )}
-
-            {conversations.data?.length === 0 && (
-              <p className="px-2 py-2 text-sm text-dim">
-                Your conversations will appear here.
-              </p>
-            )}
-
-            <div className="grid gap-1">
-              {conversations.data?.map((conversation) => (
+              {conversations.isError && (
                 <button
-                  key={conversation.id}
                   type="button"
-                  onClick={() => openConversation(conversation.id)}
-                  className={`min-w-0 rounded-xl border px-3 py-2.5 text-left transition ${
-                    conversationId === conversation.id
-                      ? "border-brand/40 bg-brand/10 text-brand-soft"
-                      : "border-transparent text-muted hover:bg-white/5"
-                  }`}
+                  onClick={() => void conversations.refetch()}
+                  className="rounded-lg px-2 py-2 text-left text-sm text-amber hover:bg-white/5"
                 >
-                  <span className="block truncate text-sm">
-                    {conversation.title}
-                  </span>
-                  <span className="mt-1 block text-xs text-dim">
-                    {conversation._count.messages} messages
-                  </span>
+                  Could not load chats. Try again.
                 </button>
-              ))}
+              )}
+
+              {conversations.data?.length === 0 && (
+                <p className="px-2 py-2 text-sm text-dim">
+                  Your conversations will appear here.
+                </p>
+              )}
+
+              <div className="grid min-h-0 flex-1 content-start gap-1 overflow-y-auto">
+                {conversations.data?.map((conversation) => (
+                  <button
+                    key={conversation.id}
+                    type="button"
+                    onClick={() => openConversation(conversation.id)}
+                    className={`min-w-0 rounded-xl border px-3 py-2.5 text-left transition ${
+                      conversationId === conversation.id
+                        ? "border-brand/40 bg-brand/10 text-brand-soft"
+                        : "border-transparent text-muted hover:bg-white/5"
+                    }`}
+                  >
+                    <span className="block truncate text-sm">
+                      {conversation.title}
+                    </span>
+                    <span className="mt-1 block text-xs text-dim">
+                      {conversation._count.messages} messages
+                    </span>
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="my-2 border-t border-line" />
             <p className={sectionLabel}>DOCUMENTS</p>
+            <div className="flex-1 min-h-0 overflow-y-auto content-start grid gap-1">
+              {documents.isPending && (
+                <p className="px-1 py-2 text-sm text-dim">Loading documents…</p>
+              )}
 
-            {documents.isPending && (
-              <p className="px-1 py-2 text-sm text-dim">
-                Loading documents…
-              </p>
-            )}
-
-            {documents.isError && (
-              <button
-                type="button"
-                onClick={() => void documents.refetch()}
-                className="rounded-lg px-1 py-2 text-left text-sm text-amber"
-              >
-                Could not load documents. Try again.
-              </button>
-            )}
-
-            {documents.data?.map((document) => {
-              const canProcess =
-                document.status === "UPLOADED" ||
-                document.status === "FAILED" ||
-                document.status === "CHUNKED";
-
-              const processingThisDocument =
-                processDocument.isPending &&
-                processDocument.variables === document.id;
-
-              return (
-                <article
-                  key={document.id}
-                  className="rounded-xl border border-line bg-ink/50 p-3"
+              {documents.isError && (
+                <button
+                  type="button"
+                  onClick={() => void documents.refetch()}
+                  className="rounded-lg px-1 py-2 text-left text-sm text-amber"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 truncate text-sm font-medium">
-                      {document.originalName}
-                    </span>
-                    <span
-                      className={`shrink-0 rounded-full border px-2 py-1 font-mono text-[9px] ${statusClassName(document.status)}`}
-                    >
-                      {document.status}
-                    </span>
-                  </div>
+                  Could not load documents. Try again.
+                </button>
+              )}
 
-                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-dim">
-                    <span>{formatFileSize(document.sizeBytes)}</span>
-                    <button
-                      type="button"
-                      onClick={() => setDocumentToDelete(document)}
-                      disabled={deleteDocument.isPending}
-                      className="text-dim transition hover:text-amber disabled:opacity-50"
-                    >
-                      Delete
-                    </button>
-                  </div>
+              {documents.data?.map((document) => {
+                const canProcess =
+                  document.status === "UPLOADED" ||
+                  document.status === "FAILED" ||
+                  document.status === "CHUNKED";
 
-                  {document.status !== "READY" && (
-                    <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
-                      {document.status === "PROCESSING" ? (
-                        <div className="h-full w-2/5 animate-sweep bg-brand" />
-                      ) : (
-                        <div className="h-full w-full bg-brand/35" />
-                      )}
+                const processingThisDocument =
+                  processDocument.isPending &&
+                  processDocument.variables === document.id;
+
+                return (
+                  <article
+                    key={document.id}
+                    className="rounded-xl border border-line bg-ink/50 p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 truncate text-sm font-medium">
+                        {document.originalName}
+                      </span>
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-1 font-mono text-[9px] ${statusClassName(document.status)}`}
+                      >
+                        {document.status}
+                      </span>
                     </div>
-                  )}
 
-                  {canProcess && (
-                    <button
-                      type="button"
-                      onClick={() => processDocument.mutate(document.id)}
-                      disabled={processDocument.isPending}
-                      className="mt-2 text-xs font-medium text-brand-soft hover:text-white disabled:opacity-50"
-                    >
-                      {processingThisDocument
-                        ? "Processing…"
-                        : document.status === "FAILED"
-                          ? "Retry processing"
-                          : "Process document"}
-                    </button>
-                  )}
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-dim">
+                      <span>{formatFileSize(document.sizeBytes)}</span>
+                      <button
+                        type="button"
+                        onClick={() => setDocumentToDelete(document)}
+                        disabled={deleteDocument.isPending}
+                        className="text-dim cursor-pointer transition hover:text-amber disabled:opacity-50"
+                      >
+                        Delete
+                      </button>
+                    </div>
 
-                  {document.errorMessage && (
-                    <p className="mt-2 text-xs text-amber">
-                      {document.errorMessage}
-                    </p>
-                  )}
-                </article>
-              );
-            })}
+                    {document.status !== "READY" && (
+                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
+                        {document.status === "PROCESSING" ? (
+                          <div className="h-full w-2/5 animate-sweep bg-brand" />
+                        ) : (
+                          <div className="h-full w-full bg-brand/35" />
+                        )}
+                      </div>
+                    )}
+
+                    {canProcess && (
+                      <button
+                        type="button"
+                        onClick={() => processDocument.mutate(document.id)}
+                        disabled={processDocument.isPending}
+                        className="mt-2 cursor-pointer text-xs font-medium text-brand-soft hover:text-white disabled:opacity-50"
+                      >
+                        {processingThisDocument
+                          ? "Processing…"
+                          : document.status === "FAILED"
+                            ? "Retry processing"
+                            : "Process document"}
+                      </button>
+                    )}
+
+                    {document.errorMessage && (
+                      <p className="mt-2 text-xs text-amber">
+                        {document.errorMessage}
+                      </p>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
 
             <label
               onDragOver={(event) => event.preventDefault()}
@@ -520,9 +512,7 @@ export function KnowledgeBaseDetailPage() {
                 aria-hidden="true"
                 className="text-brand-soft"
               />
-              <span className="text-sm font-medium">
-                Drop a file to upload
-              </span>
+              <span className="text-sm font-medium">Drop a file to upload</span>
               <span className="text-xs text-dim">
                 TXT or Markdown · max 10 MB
               </span>
@@ -548,7 +538,10 @@ export function KnowledgeBaseDetailPage() {
           </aside>
 
           <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-panel bg-radial-[at_50%_0%] from-brand/10 to-transparent to-45%">
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 sm:px-8 lg:px-10">
+            <div
+              ref={chatScrollRef}
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 py-6 sm:px-8 lg:px-10"
+            >
               {!hasReadyDocuments && (
                 <div className="m-auto max-w-lg rounded-2xl border border-amber/20 bg-amber/5 p-6 text-center">
                   <h2 className="font-display text-lg font-semibold">
@@ -612,24 +605,6 @@ export function KnowledgeBaseDetailPage() {
 
             <div className="shrink-0 border-t border-line/70 px-4 pt-4 pb-5 sm:px-8 lg:px-10">
               <div className="mx-auto w-full max-w-4xl">
-                {hasReadyDocuments && (
-                  <div className="mb-3 flex flex-wrap gap-2">
-                    {suggestions.map((suggestion) => (
-                      <button
-                        key={suggestion}
-                        type="button"
-                        onClick={() => {
-                          setQuestion(suggestion);
-                          setQuestionError("");
-                        }}
-                        className="rounded-full border border-edge px-3.5 py-2 text-xs text-muted transition hover:border-brand hover:text-white"
-                      >
-                        {suggestion}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
                 {questionError && (
                   <p role="alert" className="mb-2 text-sm text-amber">
                     {questionError}
@@ -677,7 +652,7 @@ export function KnowledgeBaseDetailPage() {
                         ask.isPending ||
                         question.trim().length < 3
                       }
-                      className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-btn text-lg text-white transition hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
+                      className="cursor-pointer flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand-btn text-lg text-white transition hover:bg-brand disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       ↑
                     </button>
@@ -691,7 +666,7 @@ export function KnowledgeBaseDetailPage() {
             </div>
           </section>
 
-          <aside className="hidden w-[300px] shrink-0 flex-col gap-3 overflow-y-auto rounded-2xl border border-line bg-panel p-5 xl:flex">
+          <aside className="hidden min-h-0 w-[300px] shrink-0 flex-col gap-3 overflow-y-hidden rounded-2xl border border-line bg-panel p-5 xl:flex">
             <div>
               <h2 className="font-display font-semibold">Sources used</h2>
               <p className="mt-1 text-xs text-dim">
@@ -802,9 +777,7 @@ function SourceCard({
     <article
       id={`source-${source.source}`}
       className={`rounded-2xl border p-4 transition ${
-        active
-          ? "border-mint/60 bg-mint/5"
-          : "border-line bg-ink/40"
+        active ? "border-mint/60 bg-mint/5" : "border-line bg-ink/40"
       }`}
     >
       <div className="flex items-center justify-between gap-3 font-mono text-xs">
@@ -813,9 +786,7 @@ function SourceCard({
         </span>
 
         {hasScore && (
-          <span className="text-muted">
-            {source.similarity.toFixed(2)}
-          </span>
+          <span className="text-muted">{source.similarity.toFixed(2)}</span>
         )}
       </div>
 

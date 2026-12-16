@@ -179,21 +179,26 @@ export class IngestionService {
 
 function splitIntoChunks(
   text: string,
-  chunkSize = 800,
-  overlap = 120,
+  chunkSize = 240,
+  overlap = 40,
 ): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
+  const sections = text
+    .split(/(?=^#{1,6}\s)/m)
+    .map((section) => section.trim())
+    .filter(Boolean);
+
   const chunks: string[] = [];
 
-  for (let start = 0; start < words.length;) {
-    const end = Math.min(start + chunkSize, words.length);
-    chunks.push(words.slice(start, end).join(' '));
+  for (const section of sections) {
+    const words = section.split(/\s+/).filter(Boolean);
 
-    if (end === words.length) {
-      break;
+    for (let start = 0; start < words.length; ) {
+      const end = Math.min(start + chunkSize, words.length);
+      chunks.push(words.slice(start, end).join(" "));
+
+      if (end === words.length) break;
+      start = end - overlap;
     }
-
-    start = end - overlap;
   }
 
   return chunks;

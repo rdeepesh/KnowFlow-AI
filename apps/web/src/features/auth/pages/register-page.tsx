@@ -12,7 +12,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
   const register = useRegister();
 
-  const [name, setName] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [nameError, setNameError] = useState("");
@@ -20,7 +20,7 @@ export function RegisterPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const trimmedName = name.trim();
+    const trimmedName = displayName.trim();
 
     if (!trimmedName) {
       setNameError("Please enter your name.");
@@ -30,7 +30,7 @@ export function RegisterPage() {
     setNameError("");
 
     register.mutate(
-      { name: trimmedName, email, password },
+      { displayName: trimmedName, email, password },
       {
         onSuccess: () => navigate("/login"),
       },
@@ -64,9 +64,9 @@ export function RegisterPage() {
             name="name"
             autoComplete="name"
             placeholder="Your name"
-            value={name}
+            value={displayName}
             onChange={(event) => {
-              setName(event.target.value);
+              setDisplayName(event.target.value);
               if (nameError) setNameError("");
             }}
             required
@@ -119,7 +119,7 @@ export function RegisterPage() {
         <button
           type="submit"
           disabled={register.isPending}
-          className="mt-2 h-13 rounded-xl bg-brand-btn text-[15px] font-semibold text-white shadow-[0_10px_30px_rgba(116,103,255,0.35)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-brand-soft focus:ring-offset-2 focus:ring-offset-panel disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2 h-13 cursor-pointer rounded-xl bg-brand-btn text-[15px] font-semibold text-white shadow-[0_10px_30px_rgba(116,103,255,0.35)] transition hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-brand-soft focus:ring-offset-2 focus:ring-offset-panel disabled:cursor-not-allowed disabled:opacity-60"
         >
           {register.isPending ? "Creating account…" : "Create account →"}
         </button>

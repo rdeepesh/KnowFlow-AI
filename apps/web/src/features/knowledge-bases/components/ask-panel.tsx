@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   useAskKnowledgeBase,
   useConversationMessages,
@@ -25,6 +25,15 @@ export function AskPanel({
     activeConversationId,
   );
   const ask = useAskKnowledgeBase(knowledgeBaseId);
+
+  const messagesRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = messagesRef.current;
+    if (!container) return;
+
+    container.scrollTop = container.scrollHeight;
+  }, [messages.data?.length, ask.isPending, activeConversationId]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -145,7 +154,10 @@ export function AskPanel({
             )}
 
             {messages.data && (
-              <div className="mb-5 flex max-h-[520px] min-h-[260px] min-w-0 flex-col gap-4 overflow-y-auto overflow-x-hidden pr-2">
+              <div
+                ref={messagesRef}
+                className="mb-5 flex max-h-[520px] min-h-[260px] min-w-0 flex-col gap-4 overflow-y-auto overflow-x-hidden pr-2"
+              >
                 {messages.data.map((message) => (
                   <article
                     key={message.id}

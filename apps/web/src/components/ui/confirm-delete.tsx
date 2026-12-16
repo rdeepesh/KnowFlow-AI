@@ -120,7 +120,7 @@ export function ConfirmDelete({ doc, onCancel, onConfirm }: ConfirmDeleteProps) 
             autoFocus
             disabled={busy}
             onClick={onCancel}
-            className="h-12 flex-1 rounded-xl border border-edge text-sm font-semibold hover:border-brand disabled:opacity-50"
+            className="cursor-pointer h-12 flex-1 rounded-xl border border-edge text-sm font-semibold hover:border-brand disabled:opacity-50"
           >
             Cancel
           </button>
@@ -128,7 +128,7 @@ export function ConfirmDelete({ doc, onCancel, onConfirm }: ConfirmDeleteProps) 
             type="button"
             disabled={busy}
             onClick={confirm}
-            className="h-12 flex-1 rounded-xl bg-[#d92d43] text-sm font-semibold text-white shadow-[0_10px_28px_rgba(217,45,67,0.4)] disabled:opacity-60"
+            className="cursor-pointer h-12 flex-1 rounded-xl bg-[#d92d43] text-sm font-semibold text-white shadow-[0_10px_28px_rgba(217,45,67,0.4)] disabled:opacity-60"
           >
             {busy ? "Deleting…" : "Delete document"}
           </button>

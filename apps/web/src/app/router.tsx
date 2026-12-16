@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router-dom";
+import { Navigate, createBrowserRouter } from "react-router-dom";
 import { ProtectedRoute } from "../features/auth/components/protected-route";
 import { LoginPage } from "../features/auth/pages/login-page";
 import { RegisterPage } from "../features/auth/pages/register-page";
@@ -11,6 +11,7 @@ export const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
+      // Public routes
       {
         path: "/login",
         element: <LoginPage />,
@@ -19,23 +20,29 @@ export const router = createBrowserRouter([
         path: "/register",
         element: <RegisterPage />,
       },
+
+      // Protected routes, including the 404 page
       {
         element: <ProtectedRoute />,
         children: [
           {
+            index: true,
+            element: <Navigate to="/dashboard" replace />,
+          },
+          {
             path: "/dashboard",
             element: <DashboardPage />,
           },
+          {
+            path: "/knowledge-bases/:knowledgeBaseId",
+            element: <KnowledgeBaseDetailPage />,
+          },
+          {
+            path: "*",
+            element: <NotFoundPage />,
+          },
         ],
       },
-      {
-        path: "/knowledge-bases/:knowledgeBaseId",
-        element: <KnowledgeBaseDetailPage />,
-      },
     ],
-  },
-  {
-    path: "*",
-    element: <NotFoundPage />,
   },
 ]);

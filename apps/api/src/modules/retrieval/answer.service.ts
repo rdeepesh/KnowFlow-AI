@@ -52,11 +52,39 @@ export class AnswerService {
       }
     }
 
-    const results = await this.retrievalService.search(
-      knowledgeBaseId,
-      userId,
-      { query: dto.query, topK: dto.topK },
+    // const results = await this.retrievalService.search(
+    //   knowledgeBaseId,
+    //   userId,
+    //   { query: dto.query, topK: dto.topK },
+    // );
+
+    const queries = await this.getRetrievalQueries(dto.query);
+
+    const resultGroups = await Promise.all(
+      queries.map((query) =>
+        this.retrievalService.search(knowledgeBaseId, userId, {
+          query,
+          topK: dto.topK,
+        }),
+      ),
     );
+
+    const uniqueResults = new Map<
+      string,
+      (typeof resultGroups)[number][number]
+    >();
+
+    for (const result of resultGroups.flat()) {
+      const existing = uniqueResults.get(result.id);
+
+      if (!existing || result.similarity > existing.similarity) {
+        uniqueResults.set(result.id, result);
+      }
+    }
+
+    const results = [...uniqueResults.values()]
+      .sort((a, b) => b.similarity - a.similarity)
+      .slice(0, dto.topK);
 
     const sources = results.map((result, index) => ({
       source: `S${index + 1}`,
@@ -178,4 +206,58 @@ ${dto.query}
       sources,
     };
   }
+
+  private async getRetrievalQueries(question: string): Promise<string[]> {
+  if (!/(,|\band\b|\balso\b|\bas well as\b)/i.test(question)) {
+    return [question];
+  }
+
+  try {
+    const model =
+      this.configService.get<string>("GEMINI_GENERATION_MODEL") ??
+      "gemini-3.5-flash-lite";
+
+    const interaction = await this.ai.interactions.create(
+      {
+        model,
+        store: false,
+        input: `
+Turn the user's question into at most 3 short, independent search queries.
+Return only JSON in this format: {"queries":["query one","query two"]}.
+Do not answer the question. Do not add facts.
+
+User question:
+${question}
+`,
+      },
+      { timeout: 15_000 },
+    );
+
+    const output = interaction.output_text?.trim() ?? "";
+    const jsonStart = output.indexOf("{");
+    const jsonEnd = output.lastIndexOf("}");
+
+    if (jsonStart < 0 || jsonEnd <= jsonStart) {
+      return [question];
+    }
+
+    const parsed = JSON.parse(output.slice(jsonStart, jsonEnd + 1)) as {
+      queries?: unknown;
+    };
+
+    const subQueries = Array.isArray(parsed.queries)
+      ? parsed.queries.filter(
+          (query): query is string =>
+            typeof query === "string" && query.trim().length >= 3,
+        )
+      : [];
+
+    return [...new Set([question, ...subQueries.map((q) => q.trim())])].slice(
+      0,
+      4,
+    );
+  } catch {
+    return [question];
+  }
+}
 }
