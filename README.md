@@ -1,32 +1,37 @@
 # KnowFlow AI
 
-KnowFlow AI is a personal knowledge-base app. Upload TXT or Markdown documents, process them into searchable chunks, and ask questions grounded in those documents with source references.
+KnowFlow AI is a personal knowledge-base app. Upload TXT or Markdown documents, process them into searchable chunks, and ask questions grounded in those documents. Answers include citations with the source file, chunk, and similarity score.
 
 ## Screenshots
 
-### Knowledge Base Workspace & Cited Chat
+### Knowledge Base Workspace
 
-![KnowFlow AI Workspace and Cited Chat](docs/screenshots/workspace-chat.png)
+Upload and manage documents, browse chat history, and inspect source chips beneath AI answers.
+
+![KnowFlow AI workspace with document upload and cited chat](docs/screenshots/workspace-chat.png)
 
 ### Dashboard
 
-![KnowFlow AI Dashboard](docs/screenshots/dashboard.jpg)
+Create, search, edit, and delete private knowledge bases.
+
+![KnowFlow AI dashboard](docs/screenshots/dashboard.png)
 
 ### Authentication
 
 | Sign In | Create Account |
 | :---: | :---: |
-| ![KnowFlow AI Sign In](docs/screenshots/login.jpg) | ![KnowFlow AI Create Account](docs/screenshots/register.jpg) |
+| ![KnowFlow AI sign in](docs/screenshots/login.jpg) | ![KnowFlow AI create account](docs/screenshots/register.jpg) |
 
 ## Features
 
 - User registration, login, and session-based authentication
-- Private knowledge bases
-- TXT and Markdown document upload
-- Document processing and chunking
+- Private knowledge bases with create, edit, and delete actions
+- TXT and Markdown document upload (one file per upload, up to 10 MiB)
+- Document processing, chunking, retry, and deletion
 - Semantic search with Gemini embeddings and PostgreSQL pgvector
-- AI answers with source citations
-- Document retry and delete actions
+- AI answers grounded in retrieved document chunks
+- Source chips beneath answers with document name, chunk number, and similarity score
+- Individual chat deletion; deleting a knowledge base also removes its documents, chats, and related data
 - React frontend with TanStack Query, Axios, and Sonner
 
 ## Tech stack
@@ -43,7 +48,7 @@ KnowFlow AI is a personal knowledge-base app. Upload TXT or Markdown documents, 
 apps/
   api/       NestJS API
   web/       React frontend
-docs/        Architecture and auth-flow notes
+docs/        Architecture notes and screenshots
 evals/       Retrieval evaluation data and scripts
 prisma/      Prisma schema and database migrations
 docker-compose.yml
@@ -127,6 +132,7 @@ cd apps/api
 npm run build
 npm run lint
 npm test
+npm run test:e2e
 ```
 
 Frontend:
@@ -139,24 +145,32 @@ npm run lint
 
 ## API overview
 
+All knowledge-base routes below are scoped to the authenticated user.
+
 - `POST /auth/register` — create an account
 - `POST /auth/login` — sign in
 - `POST /auth/logout` — sign out
-- `GET /auth/me` — current session user
+- `GET /auth/me` — get the current session user
 - `GET /knowledge-bases` — list the signed-in user's knowledge bases
 - `POST /knowledge-bases` — create a knowledge base
-- `GET /knowledge-bases/:knowledgeBaseId/documents` — list its documents
-- `POST /knowledge-bases/:knowledgeBaseId/documents` — upload a document
+- `GET /knowledge-bases/:id` — get a knowledge base
+- `PATCH /knowledge-bases/:id` — edit its name or description
+- `DELETE /knowledge-bases/:id` — delete it and its documents, chats, and related data
+- `GET /knowledge-bases/:knowledgeBaseId/documents` — list documents
+- `POST /knowledge-bases/:knowledgeBaseId/documents` — upload one document
 - `POST /knowledge-bases/:knowledgeBaseId/documents/:documentId/process` — process a document
 - `DELETE /knowledge-bases/:knowledgeBaseId/documents/:documentId` — delete a document
 - `POST /knowledge-bases/:knowledgeBaseId/search` — search document chunks
 - `POST /knowledge-bases/:knowledgeBaseId/ask` — ask a question using document context
+- `GET /knowledge-bases/:knowledgeBaseId/conversations` — list chat history
+- `GET /knowledge-bases/:knowledgeBaseId/conversations/:conversationId` — get a chat's messages
+- `DELETE /knowledge-bases/:knowledgeBaseId/conversations/:conversationId` — delete one chat and its messages
 
 Authenticated endpoints use the session cookie. Document upload uses `multipart/form-data` with the field name `file`. Search and ask requests use JSON.
 
 ## Notes
 
 - Uploaded files are stored locally under `apps/api/storage/uploads/` by default and are excluded from Git.
-- Currently, TXT and Markdown documents are supported by the processing flow.
+- The current processing flow supports text-based TXT and Markdown files; PDF and image-only documents are not supported.
 - Gemini API access and availability depend on the configured key, model, network connection, and provider limits.
 - This project is configured for local development and is not a production deployment guide.
