@@ -28,7 +28,6 @@ import {
   useDeleteConversation,
 } from "../hooks/use-ask-knowledge-base";
 import type {
-  AskSource,
   ConversationMessage,
   ConversationSummary,
 } from "../api/answers.api";
@@ -203,7 +202,8 @@ export function KnowledgeBaseDetailPage() {
   const [activeSourceId, setActiveSourceId] = useState<string | null>(null);
   const [documentToDelete, setDocumentToDelete] =
     useState<KnowledgeDocument | null>(null);
-  const [conversationToDelete, setConversationToDelete] = useState<ConversationSummary | null>(null);
+  const [conversationToDelete, setConversationToDelete] =
+    useState<ConversationSummary | null>(null);
 
   const conversationId = isNewChat
     ? null
@@ -222,16 +222,6 @@ export function KnowledgeBaseDetailPage() {
 
   const hasReadyDocuments =
     documents.data?.some((document) => document.status === "READY") ?? false;
-
-  const latestAssistantMessage = useMemo(
-    () =>
-      [...(messages.data ?? [])]
-        .reverse()
-        .find((message) => message.role === "ASSISTANT"),
-    [messages.data],
-  );
-
-  const sources = latestAssistantMessage?.sources ?? [];
 
   function openConversation(id: string) {
     setActiveConversationId(id);
@@ -412,8 +402,12 @@ export function KnowledgeBaseDetailPage() {
                       onClick={() => openConversation(conversation.id)}
                       className={`min-w-0 flex-1 px-2 py-2.5 text-left ${conversationId === conversation.id ? "text-brand-soft" : "text-muted"}`}
                     >
-                      <span className="block truncate text-sm">{conversation.title}</span>
-                      <span className="mt-1 block text-xs text-dim">{conversation._count.messages} messages</span>
+                      <span className="block truncate text-sm">
+                        {conversation.title}
+                      </span>
+                      <span className="mt-1 block text-xs text-dim">
+                        {conversation._count.messages} messages
+                      </span>
                     </button>
                     <button
                       type="button"
@@ -428,129 +422,117 @@ export function KnowledgeBaseDetailPage() {
               </div>
             </div>
 
-            <div className="my-2 border-t border-line" />
-            <p className={sectionLabel}>DOCUMENTS</p>
-            <div className="flex-1 min-h-0 overflow-y-auto content-start grid gap-1">
-              {documents.isPending && (
-                <p className="px-1 py-2 text-sm text-dim">Loading documents…</p>
-              )}
-
-              {documents.isError && (
-                <button
-                  type="button"
-                  onClick={() => void documents.refetch()}
-                  className="rounded-lg px-1 py-2 text-left text-sm text-amber"
+            <div className="flex max-h-[42%] min-h-40 shrink-0 flex-col gap-2 border-t border-line pt-3 xl:hidden">
+              <div className="flex items-center justify-between">
+                <p className={sectionLabel}>DOCUMENTS</p>
+                <span className="font-mono text-[10px] text-dim">
+                  {documents.data?.length ?? 0}
+                </span>
+              </div>
+              <label
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={handleDrop}
+                className="flex min-h-20 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-edge p-2 text-center transition hover:border-brand"
+              >
+                <Upload
+                  size={16}
+                  aria-hidden="true"
+                  className="text-brand-soft"
+                />
+                <span className="text-xs font-medium">Add documents</span>
+                <span className="text-[10px] text-dim">
+                  TXT or Markdown · max 10 MiB
+                </span>
+                <input
+                  type="file"
+                  accept=".txt,.md,text/plain,text/markdown"
+                  className="sr-only"
+                  aria-label="Browse files to upload"
+                  onChange={(event) => {
+                    handleUploadFile(event.currentTarget.files?.[0]);
+                    event.currentTarget.value = "";
+                  }}
+                />
+              </label>
+              {(fileError || upload.isPending) && (
+                <p
+                  role={fileError ? "alert" : "status"}
+                  className={`text-[10px] ${fileError ? "text-amber" : "text-muted"}`}
                 >
-                  Could not load documents. Try again.
-                </button>
+                  {fileError || "Uploading document…"}
+                </p>
               )}
-
-              {documents.data?.map((document) => {
-                const canProcess =
-                  document.status === "UPLOADED" ||
-                  document.status === "FAILED" ||
-                  document.status === "CHUNKED";
-
-                const processingThisDocument =
-                  processDocument.isPending &&
-                  processDocument.variables === document.id;
-
-                return (
-                  <article
-                    key={document.id}
-                    className="rounded-xl border border-line bg-ink/50 p-3"
+              <div className="grid min-h-0 content-start gap-1 overflow-y-auto">
+                {documents.isPending && (
+                  <p className="px-1 py-1 text-xs text-dim">
+                    Loading documents…
+                  </p>
+                )}
+                {documents.isError && (
+                  <button
+                    type="button"
+                    onClick={() => void documents.refetch()}
+                    className="px-1 py-1 text-left text-xs text-amber"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 truncate text-sm font-medium">
-                        {document.originalName}
-                      </span>
-                      <span
-                        className={`shrink-0 rounded-full border px-2 py-1 font-mono text-[9px] ${statusClassName(document.status)}`}
-                      >
-                        {document.status}
-                      </span>
-                    </div>
-
-                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-dim">
-                      <span>{formatFileSize(document.sizeBytes)}</span>
-                      <button
-                        type="button"
-                        onClick={() => setDocumentToDelete(document)}
-                        disabled={deleteDocument.isPending}
-                        className="text-dim cursor-pointer transition hover:text-amber disabled:opacity-50"
-                      >
-                        Delete
-                      </button>
-                    </div>
-
-                    {document.status !== "READY" && (
-                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
-                        {document.status === "PROCESSING" ? (
-                          <div className="h-full w-2/5 animate-sweep bg-brand" />
-                        ) : (
-                          <div className="h-full w-full bg-brand/35" />
+                    Could not load documents. Try again.
+                  </button>
+                )}
+                {documents.data?.map((document) => {
+                  const canProcess =
+                    document.status === "UPLOADED" ||
+                    document.status === "FAILED" ||
+                    document.status === "CHUNKED";
+                  return (
+                    <article
+                      key={document.id}
+                      className="rounded-lg border border-line bg-ink/50 p-2"
+                    >
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          title={document.originalName}
+                          tabIndex={0}
+                          className="min-w-0 flex-1 truncate text-xs font-medium focus-visible:outline focus-visible:outline-brand"
+                        >
+                          {document.originalName}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[8px] ${statusClassName(document.status)}`}
+                        >
+                          {document.status}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Delete document ${document.originalName}`}
+                          onClick={() => setDocumentToDelete(document)}
+                          disabled={deleteDocument.isPending}
+                          className="shrink-0 text-dim hover:text-amber"
+                        >
+                          <Trash2 size={12} aria-hidden="true" />
+                        </button>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between text-[10px] text-dim">
+                        <span>{formatFileSize(document.sizeBytes)}</span>
+                        {canProcess && (
+                          <button
+                            type="button"
+                            onClick={() => processDocument.mutate(document.id)}
+                            disabled={processDocument.isPending}
+                            className="text-brand-soft hover:text-white disabled:opacity-50"
+                          >
+                            {processDocument.isPending &&
+                            processDocument.variables === document.id
+                              ? "Processing…"
+                              : document.status === "FAILED"
+                                ? "Retry"
+                                : "Process"}
+                          </button>
                         )}
                       </div>
-                    )}
-
-                    {canProcess && (
-                      <button
-                        type="button"
-                        onClick={() => processDocument.mutate(document.id)}
-                        disabled={processDocument.isPending}
-                        className="mt-2 cursor-pointer text-xs font-medium text-brand-soft hover:text-white disabled:opacity-50"
-                      >
-                        {processingThisDocument
-                          ? "Processing…"
-                          : document.status === "FAILED"
-                            ? "Retry processing"
-                            : "Process document"}
-                      </button>
-                    )}
-
-                    {document.errorMessage && (
-                      <p className="mt-2 text-xs text-amber">
-                        {document.errorMessage}
-                      </p>
-                    )}
-                  </article>
-                );
-              })}
+                    </article>
+                  );
+                })}
+              </div>
             </div>
-
-            <label
-              onDragOver={(event) => event.preventDefault()}
-              onDrop={handleDrop}
-              className="mt-auto flex min-h-28 shrink-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-edge p-4 text-center transition hover:border-brand"
-            >
-              <Upload
-                size={20}
-                aria-hidden="true"
-                className="text-brand-soft"
-              />
-              <span className="text-sm font-medium">Drop a file to upload</span>
-              <span className="text-xs text-dim">
-                TXT or Markdown · max 10 MiB
-              </span>
-              <input
-                type="file"
-                accept=".txt,.md,text/plain,text/markdown"
-                className="sr-only"
-                onChange={(event) => {
-                  handleUploadFile(event.currentTarget.files?.[0]);
-                  event.currentTarget.value = "";
-                }}
-              />
-            </label>
-
-            {(fileError || upload.isPending) && (
-              <p
-                role={fileError ? "alert" : "status"}
-                className={`text-xs ${fileError ? "text-amber" : "text-muted"}`}
-              >
-                {fileError || "Uploading document…"}
-              </p>
-            )}
           </aside>
 
           <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-panel bg-radial-[at_50%_0%] from-brand/10 to-transparent to-45%">
@@ -611,7 +593,15 @@ export function KnowledgeBaseDetailPage() {
                       <MessageBubble
                         key={message.id}
                         message={message}
-                        onCitationClick={setActiveSourceId}
+                        activeSourceId={activeSourceId}
+                        onCitationClick={(messageId, sourceId) => {
+                          const chipId = `source-${messageId}-${sourceId}`;
+                          setActiveSourceId(`${messageId}-${sourceId}`);
+                          document.getElementById(chipId)?.scrollIntoView({
+                            behavior: "smooth",
+                            block: "nearest",
+                          });
+                        }}
                       />
                     ))}
                   {ask.isPending && <TypingBubble />}
@@ -682,27 +672,161 @@ export function KnowledgeBaseDetailPage() {
             </div>
           </section>
 
-          <aside className="hidden min-h-0 w-[300px] shrink-0 flex-col gap-3 overflow-y-hidden rounded-2xl border border-line bg-panel p-5 xl:flex">
-            <div>
-              <h2 className="font-display font-semibold">Sources used</h2>
-              <p className="mt-1 text-xs text-dim">
-                Click a citation in an answer to highlight its source.
-              </p>
-            </div>
+          <aside className="hidden min-h-0 w-[300px] shrink-0 flex-col gap-3 overflow-hidden rounded-2xl border border-line bg-panel p-5 xl:flex">
+            <h2 className="shrink-0 font-display font-semibold">
+              Upload documents
+            </h2>
 
-            {sources.map((source) => (
-              <SourceCard
-                key={`${source.documentId}-${source.chunkIndex}-${source.source}`}
-                source={source}
-                active={activeSourceId === source.source}
+            <label
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={handleDrop}
+              className="flex min-h-44 shrink-0 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-edge p-4 text-center transition hover:border-brand"
+            >
+              <Upload
+                size={22}
+                aria-hidden="true"
+                className="text-brand-soft"
               />
-            ))}
+              <span className="text-sm font-semibold">
+                Drop files to upload
+              </span>
+              <span className="text-xs text-dim">
+                TXT or Markdown · max 10 MiB
+              </span>
+              <span className="mt-1 rounded-lg bg-brand-btn px-4 py-2 text-xs font-semibold text-white">
+                Browse files
+              </span>
+              <input
+                type="file"
+                accept=".txt,.md,text/plain,text/markdown"
+                className="sr-only"
+                aria-label="Browse files to upload"
+                onChange={(event) => {
+                  handleUploadFile(event.currentTarget.files?.[0]);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
 
-            {sources.length === 0 && (
-              <p className="mt-2 text-sm leading-6 text-dim">
-                Sources appear here after an answer.
+            {(fileError || upload.isPending) && (
+              <p
+                role={fileError ? "alert" : "status"}
+                className={`shrink-0 text-xs ${fileError ? "text-amber" : "text-muted"}`}
+              >
+                {fileError || "Uploading document…"}
               </p>
             )}
+
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="flex shrink-0 items-center justify-between border-b border-line pb-2">
+                <h3 className={sectionLabel}>DOCUMENTS</h3>
+                <span className="font-mono text-[10px] text-dim">
+                  {documents.data?.length ?? 0}
+                </span>
+              </div>
+
+              <div className="mt-2 grid min-h-0 content-start gap-2 overflow-y-auto pr-1">
+                {documents.isPending && (
+                  <p className="px-1 py-2 text-sm text-dim">
+                    Loading documents…
+                  </p>
+                )}
+
+                {documents.isError && (
+                  <button
+                    type="button"
+                    onClick={() => void documents.refetch()}
+                    className="rounded-lg px-1 py-2 text-left text-sm text-amber"
+                  >
+                    Could not load documents. Try again.
+                  </button>
+                )}
+
+                {documents.data?.length === 0 && (
+                  <p className="px-1 py-2 text-sm text-dim">
+                    Uploaded files will appear here.
+                  </p>
+                )}
+
+                {documents.data?.map((document) => {
+                  const canProcess =
+                    document.status === "UPLOADED" ||
+                    document.status === "FAILED" ||
+                    document.status === "CHUNKED";
+                  const processingThisDocument =
+                    processDocument.isPending &&
+                    processDocument.variables === document.id;
+
+                  return (
+                    <article
+                      key={document.id}
+                      className="rounded-xl border border-line bg-ink/50 p-3"
+                    >
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          title={document.originalName}
+                          aria-label={`File name: ${document.originalName}`}
+                          className="min-w-0 flex-1 truncate text-sm font-medium focus-visible:outline focus-visible:outline-brand"
+                          tabIndex={0}
+                        >
+                          {document.originalName}
+                        </span>
+                        <span
+                          className={`shrink-0 rounded-full border px-2 py-1 font-mono text-[9px] ${statusClassName(document.status)}`}
+                        >
+                          {document.status}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Delete document ${document.originalName}`}
+                          title={`Delete ${document.originalName}`}
+                          onClick={() => setDocumentToDelete(document)}
+                          disabled={deleteDocument.isPending}
+                          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-dim transition hover:bg-amber/10 hover:text-amber disabled:opacity-50"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <p className="mt-1 text-xs text-dim">
+                        {formatFileSize(document.sizeBytes)}
+                      </p>
+
+                      {document.status !== "READY" && (
+                        <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
+                          {document.status === "PROCESSING" ? (
+                            <div className="h-full w-2/5 animate-sweep bg-brand" />
+                          ) : (
+                            <div className="h-full w-full bg-brand/35" />
+                          )}
+                        </div>
+                      )}
+
+                      {canProcess && (
+                        <button
+                          type="button"
+                          onClick={() => processDocument.mutate(document.id)}
+                          disabled={processDocument.isPending}
+                          className="mt-2 cursor-pointer text-xs font-medium text-brand-soft hover:text-white disabled:opacity-50"
+                        >
+                          {processingThisDocument
+                            ? "Processing…"
+                            : document.status === "FAILED"
+                              ? "Retry processing"
+                              : "Process document"}
+                        </button>
+                      )}
+
+                      {document.errorMessage && (
+                        <p className="mt-2 text-xs text-amber">
+                          {document.errorMessage}
+                        </p>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
           </aside>
         </div>
       </main>
@@ -720,24 +844,31 @@ export function KnowledgeBaseDetailPage() {
         />
       )}
       {conversationToDelete && (
-          <ConfirmActionDialog
-            title={`Delete “${conversationToDelete.title}”?`}
-            description={
-              <>
-                <p>This permanently deletes this chat and its {conversationToDelete._count.messages} message{conversationToDelete._count.messages === 1 ? "" : "s"}, including saved answers and citations.</p>
-                <p className="mt-3 font-semibold text-amber">This cannot be undone.</p>
-              </>
+        <ConfirmActionDialog
+          title={`Delete “${conversationToDelete.title}”?`}
+          description={
+            <>
+              <p>
+                This permanently deletes this chat and its{" "}
+                {conversationToDelete._count.messages} message
+                {conversationToDelete._count.messages === 1 ? "" : "s"},
+                including saved answers and citations.
+              </p>
+              <p className="mt-3 font-semibold text-amber">
+                This cannot be undone.
+              </p>
+            </>
+          }
+          confirmLabel="Delete chat"
+          onCancel={() => setConversationToDelete(null)}
+          onConfirm={async () => {
+            await deleteConversation.mutateAsync(conversationToDelete.id);
+            if (conversationId === conversationToDelete.id) {
+              setActiveConversationId(null);
+              setIsNewChat(false);
             }
-            confirmLabel="Delete chat"
-            onCancel={() => setConversationToDelete(null)}
-            onConfirm={async () => {
-              await deleteConversation.mutateAsync(conversationToDelete.id);
-              if (conversationId === conversationToDelete.id) {
-                setActiveConversationId(null);
-                setIsNewChat(false);
-              }
-            }}
-          />
+          }}
+        />
       )}
     </>
   );
@@ -768,79 +899,110 @@ function TypingBubble() {
 
 function MessageBubble({
   message,
+  activeSourceId,
   onCitationClick,
 }: {
   message: ConversationMessage;
-  onCitationClick: (sourceId: string) => void;
+  activeSourceId: string | null;
+  onCitationClick: (messageId: string, sourceId: string) => void;
 }) {
   const isUser = message.role === "USER";
+  const sources = message.sources ?? [];
+  const visibleSources = sources.slice(0, 5);
+  const hiddenSources = sources.slice(visibleSources.length);
 
   return (
-    <article
-      className={`flex w-fit max-w-[90%] flex-col gap-2 rounded-2xl border px-4 py-3.5 sm:max-w-[78%] ${
-        isUser
-          ? "self-end rounded-br-sm border-brand/25 bg-[#262a5c]/80"
-          : "self-start rounded-bl-sm border-line bg-panel/80"
+    <div
+      className={`flex w-fit max-w-[90%] flex-col gap-2 self-end sm:max-w-[78%] ${
+        isUser ? "self-end" : "self-start"
       }`}
     >
-      <p className="text-xs font-medium text-dim">
-        {isUser ? "You" : "KnowFlow AI"}
-      </p>
-      {isUser ? (
-        <p className="whitespace-pre-wrap break-words text-sm leading-6 text-text">
-          {message.content}
+      <article
+        className={`flex w-full flex-col gap-2 rounded-2xl border px-4 py-3.5 ${
+          isUser
+            ? "rounded-br-sm border-brand/25 bg-[#262a5c]/80"
+            : "rounded-bl-sm border-line bg-panel/80"
+        }`}
+      >
+        <p className="text-xs font-medium text-dim">
+          {isUser ? "You" : "KnowFlow AI"}
         </p>
-      ) : (
-        <AnswerWithCitations
-          text={message.content}
-          onCitationClick={onCitationClick}
-        />
-      )}
-    </article>
-  );
-}
-
-function SourceCard({
-  source,
-  active,
-}: {
-  source: AskSource;
-  active: boolean;
-}) {
-  const hasScore = Number.isFinite(source.similarity);
-
-  return (
-    <article
-      id={`source-${source.source}`}
-      className={`rounded-2xl border p-4 transition ${
-        active ? "border-mint/60 bg-mint/5" : "border-line bg-ink/40"
-      }`}
-    >
-      <div className="flex items-center justify-between gap-3 font-mono text-xs">
-        <span className="text-mint">
-          {source.source} · Chunk {source.chunkIndex + 1}
-        </span>
-
-        {hasScore && (
-          <span className="text-muted">{source.similarity.toFixed(2)}</span>
-        )}
-      </div>
-
-      {hasScore && (
-        <div className="my-3 h-1 overflow-hidden rounded-full bg-line">
-          <div
-            className="h-full rounded-full bg-mint"
-            style={{
-              width: `${Math.max(0, Math.min(source.similarity, 1)) * 100}%`,
-            }}
+        {isUser ? (
+          <p className="whitespace-pre-wrap break-words text-sm leading-6 text-text">
+            {message.content}
+          </p>
+        ) : (
+          <AnswerWithCitations
+            text={message.content}
+            onCitationClick={(sourceId) =>
+              onCitationClick(message.id, sourceId)
+            }
           />
+        )}
+      </article>
+
+      {!isUser && sources.length > 0 && (
+        <div
+          className="grid w-full grid-cols-3 gap-1.5"
+          aria-label="Sources for this answer"
+        >
+          {visibleSources.map((source) => {
+            const activeId = `${message.id}-${source.source}`;
+            const similarity = Number.isFinite(source.similarity)
+              ? source.similarity.toFixed(2)
+              : "—";
+
+            return (
+              <button
+                key={`${source.documentId}-${source.chunkIndex}-${source.source}`}
+                id={`source-${message.id}-${source.source}`}
+                type="button"
+                title={`${source.documentName} · Chunk ${source.chunkIndex + 1} · Similarity ${similarity}`}
+                aria-label={`${source.source}, ${source.documentName}, chunk ${source.chunkIndex + 1}, similarity ${similarity}`}
+                onClick={() => onCitationClick(message.id, source.source)}
+                className={`group relative flex h-8 min-w-0 cursor-pointer items-center gap-1 rounded-full border px-2 text-left font-mono text-[10px] transition ${
+                  activeSourceId === activeId
+                    ? "border-mint/60 bg-mint/15 text-mint"
+                    : "border-mint/20 bg-mint/5 text-mint hover:border-mint/45 hover:bg-mint/10"
+                }`}
+              >
+                <span className="shrink-0 font-semibold">{source.source}</span>
+                <span
+                  title={source.documentName}
+                  className="min-w-0 flex-1 truncate"
+                >
+                  {source.documentName}
+                </span>
+                <span className="shrink-0 text-dim">
+                  Ch {source.chunkIndex + 1}
+                </span>
+                <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 text-text">
+                  {similarity}
+                </span>
+                <span className="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden max-w-[min(80vw,28rem)] break-all rounded-lg border border-edge bg-panel px-2.5 py-1.5 font-sans text-xs text-text shadow-xl group-hover:block group-focus:block">
+                  {source.documentName}
+                </span>
+              </button>
+            );
+          })}
+
+          {hiddenSources.length > 0 && (
+            <span
+              tabIndex={0}
+              title={hiddenSources
+                .map(
+                  (source) =>
+                    `${source.source}: ${source.documentName}, chunk ${source.chunkIndex + 1}, similarity ${source.similarity.toFixed(2)}`,
+                )
+                .join("\n")}
+              aria-label={`${hiddenSources.length} more sources. Focus to see source details.`}
+              className="h-8 min-w-0 truncate rounded-full border border-line bg-ink/50 px-2.5 text-left font-mono text-[10px] text-muted focus-visible:outline focus-visible:outline-brand"
+            >
+              +{hiddenSources.length} more sources
+            </span>
+          )}
         </div>
       )}
-
-      <p className="text-sm leading-5 text-text">{source.documentName}</p>
-      <p className="mt-1 text-xs text-dim">
-        Source chunk {source.chunkIndex + 1}
-      </p>
-    </article>
+    </div>
   );
 }
