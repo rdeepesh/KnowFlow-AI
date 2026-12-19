@@ -54,11 +54,6 @@ export function ConfirmDelete({ doc, onCancel, onConfirm }: ConfirmDeleteProps) 
       role="alertdialog"
       aria-labelledby="delete-title"
       aria-describedby="delete-text"
-      onKeyDown={(e) => {
-        if (e.key !== "Escape") return;
-        e.preventDefault();
-        if (!busy) onCancel();
-      }}
       onCancel={(e) => e.preventDefault()}
       className="m-auto w-[min(460px,calc(100%-32px))] animate-pop rounded-3xl bg-transparent bg-linear-160 from-[#ff5c6c] via-edge via-38% to-edge p-[1.5px] text-text shadow-[0_30px_80px_rgba(0,0,0,0.6)] backdrop:bg-[#03050c]/75 backdrop:backdrop-blur-sm"
     >
@@ -133,7 +128,6 @@ export function ConfirmDelete({ doc, onCancel, onConfirm }: ConfirmDeleteProps) 
             {busy ? "Deleting…" : "Delete document"}
           </button>
         </div>
-        <p className="font-mono text-[11px] text-dim">Esc to cancel</p>
       </div>
     </dialog>
   );

@@ -7,7 +7,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { ArrowLeft, Sparkles, Trash2, Upload } from "lucide-react";
+import { ArrowLeft, MessageSquare, Pencil, Sparkles, Trash2, Upload } from "lucide-react";
 import Markdown from "react-markdown";
 import { Link, useParams } from "react-router-dom";
 import remarkGfm from "remark-gfm";
@@ -31,9 +31,10 @@ import type {
   ConversationMessage,
   ConversationSummary,
 } from "../api/answers.api";
-import { useKnowledgeBase } from "../hooks/use-knowledge-bases";
+import { useKnowledgeBase, useUpdateKnowledgeBase } from "../hooks/use-knowledge-bases";
 import { ConfirmDelete } from "../../../components/ui/confirm-delete";
 import { ConfirmActionDialog } from "../../../components/ui/confirm-action-dialog";
+import { EditKnowledgeBaseDialog } from "../../dashboard/components/edit-knowledge-base-dialog";
 
 const sectionLabel =
   "font-mono text-[11px] font-medium tracking-[0.14em] text-dim";
@@ -42,6 +43,17 @@ function formatFileSize(sizeBytes: number) {
   if (sizeBytes < 1024) return `${sizeBytes} B`;
   if (sizeBytes < 1024 * 1024) return `${(sizeBytes / 1024).toFixed(1)} KB`;
   return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatConversationDate(value: string) {
+  const date = new Date(value);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+
+  if (date.toDateString() === today.toDateString()) return "today";
+  if (date.toDateString() === yesterday.toDateString()) return "yesterday";
+  return date.toLocaleDateString();
 }
 
 function injectCitationLinks(text: string) {
@@ -186,6 +198,7 @@ export function KnowledgeBaseDetailPage() {
   const knowledgeBase = useKnowledgeBase(knowledgeBaseId);
   const documents = useDocuments(knowledgeBaseId);
   const conversations = useConversations(knowledgeBaseId);
+  const updateKnowledgeBase = useUpdateKnowledgeBase();
   const upload = useUploadDocument(knowledgeBaseId);
   const processDocument = useProcessDocument(knowledgeBaseId);
   const deleteDocument = useDeleteDocument(knowledgeBaseId);
@@ -204,6 +217,7 @@ export function KnowledgeBaseDetailPage() {
     useState<KnowledgeDocument | null>(null);
   const [conversationToDelete, setConversationToDelete] =
     useState<ConversationSummary | null>(null);
+  const [isEditingKnowledgeBase, setIsEditingKnowledgeBase] = useState(false);
 
   const conversationId = isNewChat
     ? null
@@ -319,7 +333,7 @@ export function KnowledgeBaseDetailPage() {
 
   return (
     <>
-      <main className="dot-grid flex h-[calc(100dvh-72px)] flex-col overflow-hidden bg-ink text-text">
+      <main className="dot-grid flex h-[calc(100dvh-72px)] flex-col overflow-hidden bg-ink bg-[radial-gradient(ellipse_at_75%_15%,rgba(116,103,255,0.14),transparent_45%),radial-gradient(circle_at_1px_1px,rgba(116,103,255,0.12)_1px,transparent_0)] [background-size:auto,28px_28px] text-text">
         <section className="flex shrink-0 items-end justify-between gap-6 px-6 pt-6 pb-5 lg:px-20">
           <div className="min-w-0">
             <nav aria-label="Breadcrumb" className="text-sm text-dim">
@@ -333,9 +347,20 @@ export function KnowledgeBaseDetailPage() {
               <span>Knowledge base</span>
             </nav>
 
-            <h1 className="mt-2 truncate font-display text-2xl font-bold sm:text-3xl">
-              {knowledgeBase.data.name}
-            </h1>
+            <div className="mt-2 flex min-w-0 items-center gap-3">
+              <h1 className="truncate font-display text-2xl font-bold sm:text-3xl">
+                {knowledgeBase.data.name}
+              </h1>
+              <button
+                type="button"
+                onClick={() => setIsEditingKnowledgeBase(true)}
+                aria-label="Edit knowledge base"
+                title="Edit knowledge base"
+                className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-dim transition hover:bg-brand/10 hover:text-brand-soft"
+              >
+                <Pencil size={16} aria-hidden="true" />
+              </button>
+            </div>
 
             {knowledgeBase.data.description && (
               <p className="mt-2 truncate text-sm text-muted sm:text-base">
@@ -845,28 +870,41 @@ export function KnowledgeBaseDetailPage() {
       )}
       {conversationToDelete && (
         <ConfirmActionDialog
-          title={`Delete “${conversationToDelete.title}”?`}
-          description={
-            <>
-              <p>
-                This permanently deletes this chat and its{" "}
-                {conversationToDelete._count.messages} message
-                {conversationToDelete._count.messages === 1 ? "" : "s"},
-                including saved answers and citations.
-              </p>
-              <p className="mt-3 font-semibold text-amber">
-                This cannot be undone.
-              </p>
-            </>
-          }
+          title="Delete this chat?"
+          subject={{
+            icon: <MessageSquare size={24} aria-hidden="true" />,
+            title: conversationToDelete.title,
+            meta: `${conversationToDelete._count.messages} messages · ${formatConversationDate(conversationToDelete.createdAt)}`,
+          }}
+          text="The chat, its messages and saved citations will be permanently removed. This action cannot be undone."
           confirmLabel="Delete chat"
           onCancel={() => setConversationToDelete(null)}
           onConfirm={async () => {
+            const chatList = conversations.data ?? [];
+            const deletedIndex = chatList.findIndex(
+              (chat) => chat.id === conversationToDelete.id,
+            );
+            const nextChat =
+              chatList[deletedIndex + 1] ?? chatList[deletedIndex - 1] ?? null;
+            const deletingOpenChat = conversationId === conversationToDelete.id;
+
             await deleteConversation.mutateAsync(conversationToDelete.id);
-            if (conversationId === conversationToDelete.id) {
-              setActiveConversationId(null);
-              setIsNewChat(false);
+            if (deletingOpenChat) {
+              setActiveConversationId(nextChat?.id ?? null);
+              setIsNewChat(!nextChat);
+              setActiveSourceId(null);
+              setQuestionError("");
             }
+          }}
+        />
+      )}
+      {isEditingKnowledgeBase && knowledgeBase.data && (
+        <EditKnowledgeBaseDialog
+          knowledgeBase={knowledgeBase.data}
+          busy={updateKnowledgeBase.isPending}
+          onCancel={() => setIsEditingKnowledgeBase(false)}
+          onSave={async (input) => {
+            await updateKnowledgeBase.mutateAsync({ id: knowledgeBaseId, input });
           }}
         />
       )}

@@ -8,13 +8,13 @@ KnowFlow AI is a personal knowledge-base app. Upload TXT or Markdown documents, 
 
 Upload and manage documents, browse chat history, and inspect source chips beneath AI answers.
 
-![KnowFlow AI workspace with document upload and cited chat](docs/screenshots/workspace-chat.png)
+![Latest KnowFlow AI chat workspace with document upload and cited source chips](docs/screenshots/workspace-chat.png)
 
 ### Dashboard
 
 Create, search, edit, and delete private knowledge bases.
 
-![KnowFlow AI dashboard](docs/screenshots/dashboard.png)
+![Latest KnowFlow AI dashboard with workspace cards and create form](docs/screenshots/dashboard.png)
 
 ### Authentication
 

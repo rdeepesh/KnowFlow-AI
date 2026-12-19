@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
+import { BookOpen, Pencil, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useCurrentUser } from "../../auth/hooks/use-auth";
 import {
@@ -61,7 +62,7 @@ export function DashboardPage() {
   }
 
   return (
-    <main className="dot-grid min-h-[calc(100vh-72px)]">
+    <main className="dot-grid min-h-[calc(100vh-72px)] bg-[radial-gradient(ellipse_at_75%_15%,rgba(116,103,255,0.14),transparent_45%),radial-gradient(circle_at_1px_1px,rgba(116,103,255,0.12)_1px,transparent_0)] [background-size:auto,28px_28px]">
       <section className="w-full px-6 pt-10 pb-12 lg:px-20">
         <div className="flex items-center justify-between gap-8">
           <div className="flex min-w-0 max-w-3xl flex-col gap-4">
@@ -166,58 +167,61 @@ export function DashboardPage() {
                 {filteredKnowledgeBases.map((knowledgeBase) => (
                   <article
                     key={knowledgeBase.id}
-                    className="flex min-h-60 flex-col gap-3 rounded-2xl border border-brand/40 bg-linear-160 from-[#171b3a] to-[#0f1428] p-5 transition hover:border-brand"
+                    className="flex min-h-60 flex-col gap-2.5 rounded-2xl border border-[#36398a] bg-linear-160 from-[#171b3a] to-[#0f1428] p-5.5 shadow-[0_18px_50px_rgba(116,103,255,0.14)] transition hover:border-brand"
                   >
-                    <Link to={`/knowledge-bases/${knowledgeBase.id}`} className="group flex flex-1 flex-col gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                    <div className="flex items-center justify-between">
-                      <span className="flex size-11 items-center justify-center rounded-xl bg-[#262a5c] text-brand-soft">
-                        <svg
-                          width="22"
-                          height="22"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          aria-hidden="true"
-                        >
-                          <path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z" />
-                          <path d="M4 20a2 2 0 0 0 2 1h13" />
-                        </svg>
-                      </span>
-
-                      <span className="rounded-full border border-mint/25 bg-mint/10 px-2.5 py-1 font-mono text-[10px] tracking-wide text-mint">
-                        WORKSPACE
-                      </span>
+                    <div className="flex items-center gap-1">
+                      <Link
+                        to={`/knowledge-bases/${knowledgeBase.id}`}
+                        aria-label={`Open ${knowledgeBase.name}`}
+                        className="mr-auto flex size-11 items-center justify-center rounded-xl bg-[#262a5c] text-brand-soft outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                      >
+                        <BookOpen size={22} aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        aria-label={`Edit ${knowledgeBase.name}`}
+                        title="Edit workspace"
+                        onClick={() => setEditingKnowledgeBase(knowledgeBase)}
+                        className="flex size-10 cursor-pointer items-center justify-center rounded-lg text-dim transition hover:bg-brand/10 hover:text-brand-soft"
+                      >
+                        <Pencil size={17} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${knowledgeBase.name}`}
+                        title="Delete workspace"
+                        onClick={() => setKnowledgeBaseToDelete(knowledgeBase)}
+                        className="flex size-10 cursor-pointer items-center justify-center rounded-lg text-[#ff8a95] transition hover:bg-[#d92d43]/10 hover:text-[#ffb0b8]"
+                      >
+                        <Trash2 size={18} aria-hidden="true" />
+                      </button>
                     </div>
 
-                    <h3 className="font-display text-lg font-semibold">
-                      {knowledgeBase.name}
-                    </h3>
-
-                    <p className="line-clamp-2 text-sm leading-relaxed text-muted">
-                      {knowledgeBase.description || "No description added."}
-                    </p>
-
-                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/5 pt-3 text-xs text-dim">
-                      <span>
-                        Created{" "}
-                        {new Date(
-                          knowledgeBase.createdAt,
-                        ).toLocaleDateString()}
-                      </span>
-                      <span className="font-medium text-brand-soft">
-                        Open →
-                      </span>
-                    </div>
+                    <Link
+                      to={`/knowledge-bases/${knowledgeBase.id}`}
+                      className="group flex min-w-0 flex-1 flex-col gap-2 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                    >
+                      <h3
+                        className="truncate font-display text-lg font-semibold"
+                        title={knowledgeBase.name}
+                      >
+                        {knowledgeBase.name}
+                      </h3>
+                      <p className="line-clamp-2 text-sm leading-relaxed text-muted">
+                        {knowledgeBase.description || "No description added."}
+                      </p>
                     </Link>
-                    <div className="flex items-center justify-between gap-3 border-t border-white/5 pt-3">
-                      <span className="text-xs text-dim">
+
+                    <div className="mt-auto flex items-center justify-between gap-3 border-t border-white/5 pt-3 text-[13px] text-dim">
+                      <span>
                         {knowledgeBase._count?.documents ?? 0} documents · {knowledgeBase._count?.conversations ?? 0} chats
                       </span>
-                      <div className="flex gap-3 text-xs font-medium">
-                        <button type="button" onClick={() => setEditingKnowledgeBase(knowledgeBase)} className="cursor-pointer text-brand-soft hover:text-white">Edit</button>
-                        <button type="button" onClick={() => setKnowledgeBaseToDelete(knowledgeBase)} className="cursor-pointer text-amber hover:text-white">Delete</button>
-                      </div>
+                      <Link
+                        to={`/knowledge-bases/${knowledgeBase.id}`}
+                        className="flex min-h-11 shrink-0 items-center font-semibold text-brand-soft hover:text-white"
+                      >
+                        Open →
+                      </Link>
                     </div>
                   </article>
                 ))}
@@ -304,17 +308,27 @@ export function DashboardPage() {
       )}
       {knowledgeBaseToDelete && (
         <ConfirmActionDialog
-          title={`Delete “${knowledgeBaseToDelete.name}”?`}
-          description={
-            <>
-              <p>This permanently deletes this knowledge base and everything inside it:</p>
-              <ul className="mt-3 list-disc space-y-1 pl-5 text-text">
-                <li>{knowledgeBaseToDelete._count?.documents ?? 0} uploaded document(s), including their processed chunks and saved files</li>
-                <li>{knowledgeBaseToDelete._count?.conversations ?? 0} chat(s), including all messages and citations</li>
-              </ul>
-              <p className="mt-3 font-semibold text-amber">This cannot be undone.</p>
-            </>
-          }
+          size="max-w-125"
+          title="Delete this knowledge base?"
+          subject={{
+            icon: <BookOpen size={24} aria-hidden="true" />,
+            title: knowledgeBaseToDelete.name,
+            meta: knowledgeBaseToDelete.description ?? undefined,
+          }}
+          stats={[
+            {
+              value: knowledgeBaseToDelete._count?.documents ?? 0,
+              label: (knowledgeBaseToDelete._count?.documents ?? 0) === 1 ? "document" : "documents",
+              hint: "with processed chunks and saved files",
+            },
+            {
+              value: knowledgeBaseToDelete._count?.conversations ?? 0,
+              label: (knowledgeBaseToDelete._count?.conversations ?? 0) === 1 ? "chat" : "chats",
+              hint: "with all messages and citations",
+            },
+          ]}
+          text="Everything inside it will be permanently removed. This action cannot be undone."
+          confirmWord={knowledgeBaseToDelete.name}
           confirmLabel="Delete knowledge base"
           onCancel={() => setKnowledgeBaseToDelete(null)}
           onConfirm={() => deleteKnowledgeBase.mutateAsync(knowledgeBaseToDelete.id)}
