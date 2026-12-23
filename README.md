@@ -167,10 +167,3 @@ All knowledge-base routes below are scoped to the authenticated user.
 - `DELETE /knowledge-bases/:knowledgeBaseId/conversations/:conversationId` — delete one chat and its messages
 
 Authenticated endpoints use the session cookie. Document upload uses `multipart/form-data` with the field name `file`. Search and ask requests use JSON.
-
-## Notes
-
-- Uploaded files are stored locally under `apps/api/storage/uploads/` by default and are excluded from Git.
-- The current processing flow supports text-based TXT and Markdown files; PDF and image-only documents are not supported.
-- Gemini API access and availability depend on the configured key, model, network connection, and provider limits.
-- This project is configured for local development and is not a production deployment guide.
